@@ -99,8 +99,9 @@ def clusters(articles, since, now=None, half_life=HALF_LIFE):
         # et une part suffisante des mots de chaque titre
         common_words = toks[i] & toks[j] & rare
         smaller = max(1, min(len(toks[i] & rare), len(toks[j] & rare)))
+        n_proper = len(common_words & proper)
         if (shared >= MIN_SHARED and shared / smaller >= 0.34
-                and (common_words & proper or shared >= 3)):
+                and (n_proper >= 2 or (n_proper == 1 and shared >= 3) or shared >= 4)):
             parent[find(i)] = find(j)
 
     groups = defaultdict(list)
