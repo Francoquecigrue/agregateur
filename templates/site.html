@@ -6,6 +6,12 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icone-192.png">
+  <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181c" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="Actualités">
+  <meta name="mobile-web-app-capable" content="yes">
   <title>Actualités</title>
   <style>
     :root { --texte:#1f2328; --discret:#6b7280; --ligne:#e5e7eb; --fond:#fafaf9; --badge:#92400e; --badge-fond:#fef3c7; --actif:#1f2328; --actif-texte:#fff; }
@@ -517,6 +523,7 @@ if (DATA.errors.length) {
   det.querySelector("summary").textContent = DATA.errors.length + " flux en erreur";
   DATA.errors.forEach(function (e) { det.querySelector("ul").appendChild(el("li", null, e.source + " / " + e.section + " : " + e.message)); });
 }
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function () {});
 lirePartage();
 maj();
 actualiser(false);

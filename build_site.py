@@ -10,6 +10,7 @@ import html
 import json
 import socket
 import os
+import shutil
 import time
 import urllib.request
 from pathlib import Path
@@ -24,6 +25,7 @@ import reconstruit
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
+STATIC = Path(__file__).with_name("site_static")
 MAX_ARTICLES = 900
 HISTORY_DAYS = 7
 # adresse du site publié : on y relit l'historique de la collecte précédente
@@ -169,9 +171,17 @@ def main():
     (OUT / "index.html").write_text(page, encoding="utf-8")
     (OUT / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     (OUT / "manifest.webmanifest").write_text(json.dumps({
-        "name": "Actualités", "short_name": "Actualités", "start_url": "./",
+        "name": "Actualités", "short_name": "Actualités", "lang": "fr",
+        "description": "Agrégateur d'actualités personnel",
+        "id": "./", "start_url": "./", "scope": "./",
         "display": "standalone", "background_color": "#fafaf9", "theme_color": "#fafaf9",
-    }), encoding="utf-8")
+        "icons": [
+            {"src": "icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+        ],
+    }, ensure_ascii=False), encoding="utf-8")
+    for f in STATIC.iterdir():  # icônes et service worker
+        shutil.copy(f, OUT / f.name)
     print(f"{len(data['articles'])} articles, {len(data['errors'])} flux en erreur")
     counts = {}
     for a in data["articles"]:
