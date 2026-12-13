@@ -48,7 +48,7 @@ def connect(path=DB_PATH):
     return conn
 
 
-def clean_summary(raw, limit=400):
+def clean_summary(raw, limit=1000):
     """Retire le HTML et coupe le résumé à une longueur raisonnable."""
     text = re.sub(r"<[^>]+>", " ", raw or "")
     text = html.unescape(re.sub(r"\s+", " ", text)).strip()
