@@ -80,6 +80,8 @@ FEEDS = [
     ("Daardaar", "Belgique", "https://daardaar.be/feed/"),
     ("Wilfried", "Belgique", "https://wilfriedmag.be/feed/"),
     ("Médor", "Enquête", "https://medor.coop/rss.xml"),
+    ("Tchak", "Général", "https://www.tchak.be/feed/"),
+    ("DeWereldMorgen", "Nieuws", "https://www.dewereldmorgen.be/rss.xml"),
 
     # Indépendants français
     ("Reporterre", "Planète", "https://reporterre.net/spip.php?page=backend-simple"),
@@ -91,24 +93,38 @@ FEEDS = [
     ("Arrêt sur images", "Médias", "https://api.arretsurimages.net/api/public/rss/all-content"),
     ("Les Jours", "À la une", "https://lesjours.fr/rss.xml"),
     ("Blast", "À la une", "https://api.blast-info.fr/rss.xml"),
+    ("Mediacités", "France", "https://www.mediacites.fr/feed/"),
+    ("Marsactu", "France", "https://marsactu.fr/feed/"),
+    ("Splann!", "Général", "https://splann.org/feed/"),
+    ("Vert", "Planète", "https://vert.eco/feed"),
+    ("Bon Pote", "Planète", "https://bonpote.com/feed/"),
+    ("Le Grand Continent", "Général", "https://legrandcontinent.eu/fr/feed/"),
+    ("Socialter", "Général", "https://www.socialter.fr/rss"),
+    ("CQFD", "Général", "https://cqfd-journal.org/spip.php?page=backend"),
+    ("Lundi matin", "Général", "https://lundi.am/spip.php?page=backend"),
+    ("The Intercept", "Général", "https://theintercept.com/feed/?rss"),
+    ("openDemocracy", "Général", "https://www.opendemocracy.net/rss/"),
 ]
 
 # Groupes de médias proposés comme filtres (un média peut être dans plusieurs groupes).
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
     ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
-    ("International", ["BBC", "Al Jazeera", "The Guardian", "DW", "New York Times", "Politico Europe", "ANSA"]),
+    ("International", ["BBC", "Al Jazeera", "The Guardian", "DW", "New York Times", "Politico Europe", "ANSA",
+                       "The Intercept", "openDemocracy"]),
     ("International en français", ["France 24", "RFI", "Euronews", "BBC Afrique", "Courrier international",
                                    "Le Monde diplomatique", "The Conversation"]),
     ("Presse flamande", ["VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack"]),
-    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried", "Médor", "Apache"]),
+    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried", "Médor", "Apache", "Tchak", "DeWereldMorgen"]),
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
-                               "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast"]),
+                               "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast",
+                               "Mediacités", "Marsactu", "Splann!", "Vert", "Bon Pote", "Le Grand Continent",
+                               "Socialter", "CQFD", "Lundi matin"]),
 ]
 
 # Médias dont tous les articles sont payants, même si le flux ne le dit pas.
 ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
 
 # Langue des médias qui ne publient pas en français (bouton « Traduire »).
-LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache")}
+LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache", "DeWereldMorgen")}
 # Les médias en anglais restent en version originale (choix d'Arnaud).

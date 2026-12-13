@@ -173,11 +173,18 @@ def collect_site(name, section, url, pattern, cache, log=print):
     return out
 
 
+# Sites à l'essai (affichés par le diagnostic, pas encore collectés)
+ESSAIS = [
+    ("MO*", "Nieuws", "https://www.mo.be/", None),
+    ("Investigate Europe", "Général", "https://www.investigate-europe.eu/", None),
+]
+
+
 if __name__ == "__main__":
     import socket
     import sys
     socket.setdefaulttimeout(TIMEOUT)
-    for name, section, url, pattern in SITES:
+    for name, section, url, pattern in SITES + ESSAIS:
         print(f"\n{name} — {url}")
         try:
             if not allowed(url):

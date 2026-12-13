@@ -56,7 +56,7 @@ BROAD_SECTIONS = {"monde"}
 
 
 BELGIAN = {"La Libre", "Le Soir", "RTBF", "VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache",
-           "Alter Échos", "Daardaar", "Wilfried", "Médor"}
+           "Alter Échos", "Daardaar", "Wilfried", "Médor", "Tchak", "DeWereldMorgen"}
 
 
 def theme(section, tags, source="", link=""):
