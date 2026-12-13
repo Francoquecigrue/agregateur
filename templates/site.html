@@ -14,7 +14,13 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin:0 auto; max-width:46rem; padding:0 1rem 4rem; font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--texte); background:var(--fond); }
-    header { padding:calc(.75rem + env(safe-area-inset-top)) 0 .6rem; border-bottom:1px solid var(--ligne); z-index:1; }
+    header { position:sticky; top:0; z-index:5; background:var(--fond); padding:calc(.5rem + env(safe-area-inset-top)) 0 .45rem; border-bottom:1px solid var(--ligne); transition:transform .25s ease; }
+    header.cache { transform:translateY(-100%); }
+    h1 { font-size:1.15rem !important; }
+    .icone { font:inherit; font-size:.95rem; width:2.1rem; height:2.1rem; border:1px solid var(--ligne); border-radius:50%; background:transparent; color:inherit; flex:none; }
+    #filtres { margin-top:.2rem; padding-bottom:.2rem; }
+    #actifs:empty { display:none; }
+    #btnfiltres[aria-expanded="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
     .ligne1 { display:flex; justify-content:space-between; align-items:baseline; }
     h1 { font-size:1.3rem; margin:0; }
     .discret { color:var(--discret); font-size:.8rem; }
@@ -48,7 +54,7 @@
     .panneau label { display:flex; gap:.5rem; align-items:center; }
     .entete-liste { display:flex; justify-content:space-between; align-items:center; margin-top:1rem; }
     .entete-liste h2 { font-size:1.1rem; margin:0; }
-    .recherche { display:flex; gap:.5rem; margin-top:.6rem; }
+    .recherche { display:flex; gap:.4rem; margin-top:.45rem; align-items:center; }
     .recherche input { flex:1; min-width:0; font:inherit; font-size:.95rem; padding:.45rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
     .recherche button { font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; white-space:nowrap; }
     .tendance { padding:1rem 0; border-bottom:1px solid var(--ligne); }
@@ -68,13 +74,14 @@
 <body>
 <header>
   <div class="ligne1"><h1>Actualités</h1><span class="discret" id="maj"></span></div>
-  <div class="discret" id="aujourdhui"></div>
   <div class="recherche">
-    <input id="q" type="search" placeholder="Rechercher dans les titres et résumés" autocomplete="off" enterkeyhint="search">
-    <button id="actualiser" type="button">↻ Actualiser</button>
+    <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search">
+    <button id="btnfiltres" type="button" aria-expanded="false">Filtres</button>
+    <button id="actualiser" class="icone" type="button" aria-label="Actualiser">↻</button>
   </div>
   <div class="puces" id="vues"></div>
-  <div id="filtres">
+  <div class="puces" id="actifs"></div>
+  <div id="filtres" hidden>
     <div class="puces" id="groupes"></div>
     <div class="puces" id="sources"></div>
     <div class="puces" id="themes"></div>
@@ -111,6 +118,7 @@ var etat = Object.assign({ vue: "", groupe: "", source: "", theme: "", gratuit: 
                          store.get("filtres", {}));
 var lus = store.get("lus", {});
 var recherche = "";
+var filtresOuverts = false;
 function norm(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 // Listes : { nom: [liens] } ; articles sauvegardés : { lien: article } (gardés même s'ils sortent des flux)
 var listes = store.get("listes", {});
@@ -175,7 +183,23 @@ function entetes() {
   });
   vues.push(puce("+ Nouvelle liste", false, function () { var n = nouvelleListe(); if (n) { etat.vue = n; maj(); } }));
   rangee("vues", vues);
-  document.getElementById("filtres").hidden = !!etat.vue;
+  var ouvert = filtresOuverts && !etat.vue;
+  document.getElementById("filtres").hidden = !ouvert;
+  var bf = document.getElementById("btnfiltres");
+  bf.hidden = !!etat.vue; bf.setAttribute("aria-expanded", ouvert);
+  var actifs = [];
+  function retirer(label, action) { actifs.push(puce(label + " ✕", true, action)); }
+  if (!etat.vue && !ouvert) {
+    if (etat.groupe) retirer(etat.groupe, function () { etat.groupe = ""; etat.source = ""; maj(); });
+    if (etat.source) retirer(etat.source, function () { etat.source = ""; maj(); });
+    if (etat.theme) retirer(etat.theme, function () { etat.theme = ""; maj(); });
+    if (etat.gratuit) retirer("Gratuit", function () { etat.gratuit = false; maj(); });
+    if (etat.nonlus) retirer("Non lus", function () { etat.nonlus = false; maj(); });
+    if (etat.liste) retirer("Vue liste", function () { etat.liste = false; maj(); });
+  }
+  rangee("actifs", actifs);
+  var n = [etat.groupe, etat.source, etat.theme, etat.gratuit, etat.nonlus, etat.liste].filter(Boolean).length;
+  bf.textContent = n ? "Filtres · " + n : "Filtres";
 
   var groupes = [puce("Tous les médias", !etat.groupe, function () { etat.groupe = ""; etat.source = ""; maj(); })];
   (DATA.groups || []).forEach(function (g) {
@@ -458,7 +482,7 @@ function afficherMaj(nouveaux) {
 }
 function actualiser(manuel) {
   var b = document.getElementById("actualiser");
-  if (manuel) { b.disabled = true; b.textContent = "↻ …"; }
+  if (manuel) { b.disabled = true; b.textContent = "…"; }
   fetch("data.json?t=" + Date.now(), { cache: "no-store" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(function (d) {
@@ -469,7 +493,7 @@ function actualiser(manuel) {
       if (change) maj();
     })
     .catch(function () { if (manuel) document.getElementById("maj").textContent = "Pas de connexion"; })
-    .then(function () { b.disabled = false; b.textContent = "↻ Actualiser"; });
+    .then(function () { b.disabled = false; b.textContent = "↻"; });
 }
 document.getElementById("actualiser").onclick = function () { actualiser(true); };
 // au retour sur l'app (onglet ou écran d'accueil), récupérer la dernière collecte
@@ -478,8 +502,15 @@ document.addEventListener("visibilitychange", function () { if (!document.hidden
 document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; maj(); };
 document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };
 document.getElementById("nonlus").onclick = function () { etat.nonlus = !etat.nonlus; maj(); };
-var t = new Date().toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });
-document.getElementById("aujourdhui").textContent = t.charAt(0).toUpperCase() + t.slice(1);
+document.getElementById("btnfiltres").onclick = function () { filtresOuverts = !filtresOuverts; entetes(); };
+// la barre se cache quand on descend et revient dès qu'on remonte
+var dernierY = 0;
+window.addEventListener("scroll", function () {
+  var y = window.scrollY, h = document.querySelector("header");
+  if (y > dernierY + 8 && y > 120) { h.classList.add("cache"); if (filtresOuverts) { filtresOuverts = false; entetes(); } }
+  else if (y < dernierY - 8 || y < 60) h.classList.remove("cache");
+  dernierY = y;
+}, { passive: true });
 afficherMaj(null);
 if (DATA.errors.length) {
   var det = document.getElementById("erreurs"); det.hidden = false;
