@@ -47,6 +47,8 @@ THEMES = [
     ("Opinions", ("opinion", "opinie", "edito", "débat", "chronique", "entretien")),
 ]
 GENERIC_SECTIONS = {"général", "info", "dernière minute", "à la une", "nieuws"}
+# rubriques larges : on préfère les catégories de l'article si elles sont plus précises
+BROAD_SECTIONS = {"monde"}
 
 
 BELGIAN = {"La Libre", "Le Soir", "RTBF"}
@@ -142,8 +144,8 @@ def main():
     cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
     cache = dict(list(cache.items())[-CACHE_MAX:])
     history = merge_history(load_published("historique.json", []), data["articles"], now)
-    data["tendances"] = clusters(history, now - 36 * 3600)[:15]
-    data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400)[:15]
+    data["tendances"] = clusters(history, now - 36 * 3600, now)[:15]
+    data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")

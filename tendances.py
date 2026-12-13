@@ -11,7 +11,8 @@ from collections import Counter, defaultdict
 
 MIN_SOURCES = 3
 MIN_SHARED = 2       # mots rares en commun pour relier deux articles
-MAX_CLUSTER = 80
+MAX_CLUSTER = 120
+HALF_LIFE = 12 * 3600  # un sujet perd la moitié de son poids toutes les 12 h
 
 STOP = set("""
 a ai aie aient aies ait alors apres au aucun aussi autre autres aux avait avant avec avoir ayant
@@ -26,6 +27,7 @@ selon face fin cas fois ainsi alors toujours deja direct live video photos entre
 quoi veut faut dit dire va vont pourrait sera seront etait sont avoir etre fait faits mois
 semaine hier aujourd aujourdhui demain lundi mardi mercredi jeudi vendredi samedi dimanche
 janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre
+suivez minute info infos podcast replay edition breaking update updates news
 voor niet naar over door maar ook zijn heeft hebben wordt worden werd deze dit die dat wat
 waar hoe wie meer veel geen want toch weer zich haar hun onze jaar jaren eerste nieuwe
 """.split())
@@ -40,9 +42,9 @@ WORD = re.compile(r"[a-zà-ÿ0-9][a-zà-ÿ0-9'’-]*", re.I)
 
 
 def words(text):
-    """Renvoie [(mot_normalisé, mot_original)] des mots significatifs."""
+    """Renvoie [(mot_normalisé, mot_original, nom_propre)] des mots significatifs."""
     out = []
-    for raw in WORD.findall(text or ""):
+    for pos, raw in enumerate(WORD.findall(text or "")):
         raw = re.split(r"['’]", raw)[-1].strip("-")
         norm = plain(raw)
         if len(norm) < 4 or norm in STOP or norm.isdigit():
@@ -50,23 +52,28 @@ def words(text):
         # ramener pluriels simples au singulier
         if len(norm) > 5 and norm.endswith(("s", "x")):
             norm = norm[:-1]
-        out.append((norm, raw))
+        out.append((norm, raw, pos > 0 and raw[:1].isupper()))
     return out
 
 
-def clusters(articles, since):
+def clusters(articles, since, now=None, half_life=HALF_LIFE):
+    now = now or max((a["d"] for a in articles), default=0)
     recent = [a for a in articles if a["d"] >= since]
     if not recent:
         return []
     toks, originals = [], defaultdict(Counter)
+    capital = Counter()
     for a in recent:
         ws = words(a["t"]) + words((a.get("r") or "")[:160])
-        for norm, raw in ws:
+        for norm, raw, cap in ws:
             originals[norm][raw] += 1
-        toks.append(set(n for n, _ in ws))
+            capital[norm] += 1 if cap else 0
+        toks.append(set(w[0] for w in ws))
     df = Counter(t for ts in toks for t in ts)
     n = len(recent)
     rare = {t for t, c in df.items() if 2 <= c <= max(4, n // 25)}
+    # nom propre : écrit avec une majuscule au milieu d'une phrase dans la plupart des cas
+    proper = {t for t in rare if capital[t] * 2 >= sum(originals[t].values())}
 
     index = defaultdict(list)
     for i, ts in enumerate(toks):
@@ -88,9 +95,12 @@ def clusters(articles, since):
                 if i < j and recent[i]["s"] != recent[j]["s"]:
                     pairs[(i, j)] += 1
     for (i, j), shared in pairs.items():
-        # assez de mots rares en commun, et une part suffisante des mots de chaque titre
+        # assez de mots rares en commun, dont un nom propre (ou au moins trois mots),
+        # et une part suffisante des mots de chaque titre
+        common_words = toks[i] & toks[j] & rare
         smaller = max(1, min(len(toks[i] & rare), len(toks[j] & rare)))
-        if shared >= MIN_SHARED and shared / smaller >= 0.34:
+        if (shared >= MIN_SHARED and shared / smaller >= 0.34
+                and (common_words & proper or shared >= 3)):
             parent[find(i)] = find(j)
 
     groups = defaultdict(list)
@@ -103,15 +113,22 @@ def clusters(articles, since):
         if len(sources) < MIN_SOURCES or len(ids) > MAX_CLUSTER:
             continue
         common = Counter(t for i in ids for t in toks[i] & rare)
-        label = [originals[t].most_common(1)[0][0] for t, c in common.most_common(4) if c >= 2][:3]
+        ranked = sorted(common.items(), key=lambda tc: (tc[1] >= 2, tc[0] in proper, tc[1]), reverse=True)
+        label = [originals[t].most_common(1)[0][0] for t, c in ranked if c >= 2][:3]
         count = len(ids)
         items = sorted((recent[i] for i in ids), key=lambda a: a["d"], reverse=True)
+        newest = max(recent[i]["d"] for i in ids)
+        latest_hours = sum(1 for i in ids if recent[i]["d"] >= newest - 3 * 3600)
         result.append({
             "label": label,
             "sources": len(sources),
+            "recent": latest_hours,
+            "score": len(sources) * 0.5 ** ((now - newest) / half_life),
             "n": count,
             "d": items[0]["d"],
             "articles": [{k: a.get(k) for k in ("l", "t", "s", "d", "i", "a")} for a in items[:12]],
         })
-    result.sort(key=lambda c: (c["sources"], c["n"], c["d"]), reverse=True)
+    result.sort(key=lambda c: (c["score"], c["n"]), reverse=True)
+    for c in result:
+        c["score"] = round(c["score"], 2)
     return result

@@ -97,7 +97,11 @@ var COULEURS = { "La Libre": "#2563eb", "Le Soir": "#dc2626", "RTBF": "#0d9488",
                  "Reporterre": "#16a34a", "Basta!": "#c2410c", "Disclose": "#0f172a", "StreetPress": "#db2777",
                  "Politis": "#b91c1c", "Alternatives Économiques": "#0369a1", "Arrêt sur images": "#9333ea",
                  "Les Jours": "#0891b2", "Blast": "#facc15",
-                 "VRT NWS": "#0e7490", "De Standaard": "#111827", "De Morgen": "#dc2626", "HLN": "#e11d48", "Knack": "#b91c1c" };
+                 "VRT NWS": "#0e7490", "De Standaard": "#111827", "De Morgen": "#dc2626", "HLN": "#e11d48", "Knack": "#b91c1c",
+                 "BBC": "#b91c1c", "Al Jazeera": "#d97706", "The Guardian": "#1e3a8a", "DW": "#0369a1",
+                 "New York Times": "#111827", "Politico Europe": "#dc2626", "ANSA": "#15803d",
+                 "France 24": "#0ea5e9", "RFI": "#e11d48", "Euronews": "#2563eb", "BBC Afrique": "#991b1b",
+                 "Courrier international": "#be123c", "Le Monde diplomatique": "#334155", "The Conversation": "#0f766e" };
 var store = {
   get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -244,7 +248,7 @@ function carte(a, une) {
   meta.appendChild(el("span", null, "· " + fmt(a.d)));
   if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
   if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
-  if (a.tr) meta.appendChild(el("span", "traduit", "traduit automatiquement"));
+  if (a.tr) meta.appendChild(el("span", "traduit", "traduit automatiquement" + (a.tr === "en" ? " de l'anglais" : " du néerlandais")));
   corps.appendChild(meta);
   corps.appendChild(el("h2", null, a.t));
   if (a.r) corps.appendChild(el("p", null, a.r));

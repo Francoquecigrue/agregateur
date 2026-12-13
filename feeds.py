@@ -57,6 +57,24 @@ FEEDS = [
     ("HLN", "Nieuws", "https://www.hln.be/home/rss.xml"),
     ("Knack", "Nieuws", "https://www.knack.be/feed/"),
 
+    # International (en anglais : titres et résumés traduits automatiquement)
+    ("BBC", "Monde", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    ("Al Jazeera", "Monde", "https://www.aljazeera.com/xml/rss/all.xml"),
+    ("The Guardian", "Monde", "https://www.theguardian.com/world/rss"),
+    ("DW", "Monde", "https://rss.dw.com/xml/rss-en-world"),
+    ("New York Times", "Monde", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    ("Politico Europe", "Europe", "https://www.politico.eu/feed/"),
+    ("ANSA", "Monde", "https://www.ansa.it/english/news/english_nr_rss.xml"),
+
+    # International en français
+    ("France 24", "Monde", "https://www.france24.com/fr/rss"),
+    ("RFI", "Monde", "https://www.rfi.fr/fr/rss"),
+    ("Euronews", "Monde", "https://fr.euronews.com/rss"),
+    ("BBC Afrique", "Monde", "https://www.bbc.com/afrique/index.xml"),
+    ("Courrier international", "Monde", "https://www.courrierinternational.com/feed/all/rss.xml"),
+    ("Le Monde diplomatique", "Monde", "https://www.monde-diplomatique.fr/rss/"),
+    ("The Conversation", "Planète & sciences", "https://theconversation.com/fr/articles.atom"),
+
     # Indépendants belges
     ("Alter Échos", "Société", "https://www.alterechos.be/feed/"),
     ("Daardaar", "Belgique", "https://daardaar.be/feed/"),
@@ -78,6 +96,9 @@ FEEDS = [
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
     ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
+    ("International", ["BBC", "Al Jazeera", "The Guardian", "DW", "New York Times", "Politico Europe", "ANSA"]),
+    ("International en français", ["France 24", "RFI", "Euronews", "BBC Afrique", "Courrier international",
+                                   "Le Monde diplomatique", "The Conversation"]),
     ("Presse flamande", ["VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack"]),
     ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried"]),
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
@@ -89,3 +110,5 @@ ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
 
 # Langue des médias qui ne publient pas en français (bouton « Traduire »).
 LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack")}
+LANGUAGES.update({s: "en" for s in ("BBC", "Al Jazeera", "The Guardian", "DW", "New York Times",
+                                    "Politico Europe", "ANSA")})

@@ -1,4 +1,4 @@
-"""Traduction néerlandais → français des titres et résumés, au moment de la collecte.
+"""Traduction néerlandais/anglais → français des titres et résumés, au moment de la collecte.
 
 Moteur : modèles libres Argos Translate (néerlandais → anglais → français), exécutés
 localement sur la machine de GitHub Actions avec CTranslate2. Aucun compte, aucune clé,
@@ -79,13 +79,13 @@ def _sentences(text):
     return [p for p in parts if p]
 
 
-def translate_texts(texts, cache):
-    """Traduit une liste de textes néerlandais en français, en utilisant et complétant le cache."""
+def translate_texts(texts, cache, src="nl"):
+    """Traduit une liste de textes (néerlandais ou anglais) en français, avec le cache."""
     todo = sorted({t for t in texts if t and key(t) not in cache})
     if todo:
         # découper en phrases : les modèles traduisent mieux des phrases courtes
         pieces = sorted({s for t in todo for s in _sentences(t)})
-        english = dict(zip(pieces, _run("nl", "en", pieces)))
+        english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
         french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
         for t in todo:
             cache[key(t)] = " ".join(french[s] for s in _sentences(t))
@@ -104,13 +104,16 @@ def translate_articles(articles, languages, cache):
 
     Les champs originaux sont gardés dans « to » (titre) et « ro » (résumé).
     """
-    targets = [a for a in articles if languages.get(a["s"]) == "nl" and "to" not in a]
-    if not targets:
-        return 0
-    titles = [a["t"] for a in targets]
-    summaries = [short_summary(a.get("r") or "") for a in targets]
-    fr = translate_texts(titles + summaries, cache)
-    for a, t_fr, r_fr in zip(targets, fr[:len(targets)], fr[len(targets):]):
-        a["to"], a["ro"] = a["t"], a.get("r")
-        a["t"], a["r"], a["tr"] = t_fr, r_fr, "nl"
-    return len(targets)
+    total = 0
+    for lang in ("nl", "en"):
+        targets = [a for a in articles if languages.get(a["s"]) == lang and "to" not in a]
+        if not targets:
+            continue
+        titles = [a["t"] for a in targets]
+        summaries = [short_summary(a.get("r") or "") for a in targets]
+        fr = translate_texts(titles + summaries, cache, lang)
+        for a, t_fr, r_fr in zip(targets, fr[:len(targets)], fr[len(targets):]):
+            a["to"], a["ro"] = a["t"], a.get("r")
+            a["t"], a["r"], a["tr"] = t_fr, r_fr, lang
+        total += len(targets)
+    return total
