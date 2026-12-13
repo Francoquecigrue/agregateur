@@ -29,7 +29,11 @@ STANDARD_KEYS = {
 
 def check(source, section, url):
     print(f"\n{source} — {section}\n  {url}")
-    d = feedparser.parse(url, agent=USER_AGENT)
+    try:
+        d = feedparser.parse(url, agent=USER_AGENT)
+    except Exception as exc:
+        print(f"  ERREUR : {str(exc)[:150]}")
+        return False
     status = getattr(d, "status", None)
     if (status and status >= 400) or not d.entries:
         reason = f"HTTP {status}" if status else (d.get("bozo_exception") or "aucun article")
