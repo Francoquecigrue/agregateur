@@ -31,6 +31,7 @@ MAX_ARTICLES = 900
 HISTORY_DAYS = 7
 # adresse du site publié : on y relit l'historique de la collecte précédente
 SITE_URL = os.environ.get("SITE_URL", "https://francoquecigrue.github.io/agregateur/")
+MIN_PER_SOURCE = 5  # derniers articles gardés pour chaque média, même anciens
 PER_FEED = 40  # pour qu'un média très prolifique n'écrase pas les autres
 
 # Thèmes communs aux trois médias, déduits de la rubrique du flux puis des catégories de l'article.
@@ -136,7 +137,17 @@ def collect():
             errors.append({"source": name, "section": section, "message": f"flux reconstruit : {str(exc)[:120]}"})
     keep = {a["l"] for a in articles.values()}
     rcache = {k: v for k, v in rcache.items() if k in keep or v.get("vu", 0) > now - 7 * 86400}
-    items = sorted(articles.values(), key=lambda a: a["d"], reverse=True)[:MAX_ARTICLES]
+    ordered = sorted(articles.values(), key=lambda a: a["d"], reverse=True)
+    items = ordered[:MAX_ARTICLES]
+    # les médias qui publient peu gardent au moins leurs derniers articles, même s'ils sont plus anciens
+    kept, count = {a["l"] for a in items}, {}
+    for a in items:
+        count[a["s"]] = count.get(a["s"], 0) + 1
+    for a in ordered[MAX_ARTICLES:]:
+        if count.get(a["s"], 0) < MIN_PER_SOURCE and a["l"] not in kept:
+            items.append(a)
+            count[a["s"]] = count.get(a["s"], 0) + 1
+    items.sort(key=lambda a: a["d"], reverse=True)
     present = {a["th"] for a in items}
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
