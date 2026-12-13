@@ -79,6 +79,7 @@ FEEDS = [
     ("Alter Échos", "Société", "https://www.alterechos.be/feed/"),
     ("Daardaar", "Belgique", "https://daardaar.be/feed/"),
     ("Wilfried", "Belgique", "https://wilfriedmag.be/feed/"),
+    ("Médor", "Enquête", "https://medor.coop/rss.xml"),
 
     # Indépendants français
     ("Reporterre", "Planète", "https://reporterre.net/spip.php?page=backend-simple"),
@@ -100,7 +101,7 @@ GROUPS = [
     ("International en français", ["France 24", "RFI", "Euronews", "BBC Afrique", "Courrier international",
                                    "Le Monde diplomatique", "The Conversation"]),
     ("Presse flamande", ["VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack"]),
-    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried"]),
+    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried", "Médor", "Apache"]),
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
                                "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast"]),
 ]
@@ -109,6 +110,6 @@ GROUPS = [
 ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
 
 # Langue des médias qui ne publient pas en français (bouton « Traduire »).
-LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack")}
+LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache")}
 LANGUAGES.update({s: "en" for s in ("BBC", "Al Jazeera", "The Guardian", "DW", "New York Times",
                                     "Politico Europe", "ANSA")})

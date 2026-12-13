@@ -20,6 +20,7 @@ from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url
 from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES
 from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
+import reconstruit
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
@@ -94,10 +95,21 @@ def collect():
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
                 "i": image_url(e), "th": theme(section, e.get("tags"), source),
             }
+    # médias sans flux RSS : flux reconstruit à partir des métadonnées publiques des pages
+    rcache = load_published("reconstruit.json", {})
+    for name, section, url, pattern in reconstruit.SITES:
+        try:
+            for a in reconstruit.collect_site(name, section, url, pattern, rcache):
+                a["th"] = theme(section, [{"term": section}], name)
+                articles.setdefault(a["l"], a)
+        except Exception as exc:
+            errors.append({"source": name, "section": section, "message": f"flux reconstruit : {str(exc)[:120]}"})
+    keep = {a["l"] for a in articles.values()}
+    rcache = {k: v for k, v in rcache.items() if k in keep or v.get("vu", 0) > now - 7 * 86400}
     items = sorted(articles.values(), key=lambda a: a["d"], reverse=True)[:MAX_ARTICLES]
     present = {a["th"] for a in items}
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
-    return {"generated": now, "articles": items, "errors": errors,
+    return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
             "sources": list(dict.fromkeys(f[0] for f in FEEDS)), "themes": themes,
             "groups": [{"name": n, "sources": m} for n, m in GROUPS],
             "langues": LANGUAGES}
@@ -131,6 +143,7 @@ def main():
     socket.setdefaulttimeout(TIMEOUT)
     data = collect()
     now = data["generated"]
+    rcache = data.pop("_rcache", {})
     cache = load_published("traductions.json", {})
     before = len(cache)
     try:
@@ -150,6 +163,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
     (OUT / "traductions.json").write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    (OUT / "reconstruit.json").write_text(json.dumps(rcache, ensure_ascii=False), encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)
     (OUT / "index.html").write_text(page, encoding="utf-8")

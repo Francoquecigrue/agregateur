@@ -27,14 +27,10 @@ NEW_PER_RUN = 8      # nouvelles pages d'article lues par site et par collecte
 KEEP_LINKS = 25      # liens gardés par site
 
 # (média, rubrique, page de liste, motif des liens d'article ou None pour l'heuristique)
+# Testés le 13/12/2026 et écartés : Het Nieuwsblad, De Tijd, AP (refusent les robots, HTTP 403),
+# Le Média et Belga (pages construites en JavaScript, sans liens ni métadonnées lisibles).
 SITES = [
-    ("Médor", "Enquête", "https://medor.coop/", None),
-    ("Le Média", "À la une", "https://www.lemediatv.fr/articles", r"/articles/[a-z0-9-]+-[A-Za-z0-9_-]{16,}$"),
-    ("Het Nieuwsblad", "Nieuws", "https://www.nieuwsblad.be/", r"/cnt/"),
-    ("De Tijd", "Nieuws", "https://www.tijd.be/", None),
     ("Apache", "Nieuws", "https://www.apache.be/", r"/\d{4}/\d{2}/\d{2}/[a-z0-9-]+$"),
-    ("Belga", "News", "https://www.belganewsagency.eu/", None),
-    ("AP", "World", "https://apnews.com/world-news", r"/article/"),
 ]
 
 EXCLUDE = re.compile(r"/(tag|tags|auteur|author|authors|category|categorie|rubriek|page|login|"
@@ -135,12 +131,17 @@ def read_article(url):
     if not title:
         m = re.search(r"<title[^>]*>(.*?)</title>", page, re.S | re.I)
         title = html.unescape(m.group(1).strip()) if m else None
+    date = parse_date(_meta(page, "article:published_time", "og:published_time", "date",
+                             "publish-date", "parsely-pub-date") or ld.get("date"))
+    if not date:  # date dans l'adresse (/2026/12/13/…), à midi faute de mieux
+        m = re.search(r"/(\d{4})/(\d{2})/(\d{2})/", url)
+        if m:
+            date = timegm((int(m.group(1)), int(m.group(2)), int(m.group(3)), 11, 0, 0))
     return {
         "t": title,
         "r": _meta(page, "og:description", "description", "twitter:description") or "",
         "i": _meta(page, "og:image", "twitter:image"),
-        "d": parse_date(_meta(page, "article:published_time", "og:published_time", "date",
-                              "publish-date", "parsely-pub-date") or ld.get("date")),
+        "d": date,
         "a": "paying" if ld.get("free") is False else "free",
     }
 
