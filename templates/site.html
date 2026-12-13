@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Actualités</title>
+  <style>
+    :root { --texte:#1f2328; --discret:#6b7280; --ligne:#e5e7eb; --fond:#fafaf9; --badge:#92400e; --badge-fond:#fef3c7; --actif:#1f2328; --actif-texte:#fff; }
+    @media (prefers-color-scheme: dark) {
+      :root { --texte:#e5e7eb; --discret:#9ca3af; --ligne:#2d3139; --fond:#16181c; --badge:#fcd34d; --badge-fond:#3a2f12; --actif:#e5e7eb; --actif-texte:#16181c; }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin:0 auto; max-width:46rem; padding:0 1rem 4rem; font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--texte); background:var(--fond); }
+    header { position:sticky; top:0; background:var(--fond); padding:calc(.75rem + env(safe-area-inset-top)) 0 .6rem; border-bottom:1px solid var(--ligne); z-index:1; }
+    .ligne1 { display:flex; justify-content:space-between; align-items:baseline; }
+    h1 { font-size:1.3rem; margin:0; }
+    .discret { color:var(--discret); font-size:.8rem; }
+    .puces { display:flex; gap:.4rem; overflow-x:auto; margin-top:.6rem; padding-bottom:.1rem; scrollbar-width:none; }
+    .puces::-webkit-scrollbar { display:none; }
+    .puce { flex:none; font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
+    .puce[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
+    article { padding:.9rem 0; border-bottom:1px solid var(--ligne); }
+    article a { color:inherit; text-decoration:none; display:block; }
+    article h2 { font-size:1.05rem; margin:.2rem 0 .25rem; line-height:1.35; }
+    article p { margin:0; color:var(--discret); font-size:.92rem; }
+    article.lu h2 { color:var(--discret); font-weight:500; }
+    .meta { font-size:.78rem; color:var(--discret); display:flex; gap:.35rem; flex-wrap:wrap; align-items:center; }
+    .source { font-weight:600; color:var(--texte); }
+    .badge { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; color:var(--badge); background:var(--badge-fond); }
+    details { font-size:.8rem; color:var(--discret); margin:.6rem 0 0; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="ligne1"><h1>Actualités</h1><span class="discret" id="maj"></span></div>
+  <div class="puces" id="sources"></div>
+  <div class="puces">
+    <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
+    <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
+  </div>
+  <details id="erreurs" hidden><summary></summary><ul></ul></details>
+</header>
+<main id="liste"></main>
+
+<script>
+var DATA = /*DATA*/null;
+var store = {
+  get: function (k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+};
+var etat = store.get("filtres", { source: "", gratuit: false, nonlus: false });
+var lus = store.get("lus", {});
+
+// oublier les articles lus de plus de 30 jours
+var limite = Date.now() / 1000 - 30 * 86400;
+Object.keys(lus).forEach(function (k) { if (lus[k] < limite) delete lus[k]; });
+store.set("lus", lus);
+
+function fmt(ts) {
+  var d = new Date(ts * 1000), auj = new Date();
+  var h = d.toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === auj.toDateString() ? h : d.toLocaleDateString("fr-BE", { day: "2-digit", month: "2-digit" }) + " " + h;
+}
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+function puces() {
+  var box = document.getElementById("sources"); box.innerHTML = "";
+  [""].concat(DATA.sources).forEach(function (s) {
+    var b = el("button", "puce", s || "Tous");
+    b.setAttribute("aria-pressed", etat.source === s);
+    b.onclick = function () { etat.source = s; maj(); };
+    box.appendChild(b);
+  });
+  document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
+  document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
+}
+
+function liste() {
+  var main = document.getElementById("liste"); main.innerHTML = "";
+  var n = 0;
+  DATA.articles.forEach(function (a) {
+    if (etat.source && a.s !== etat.source) return;
+    if (etat.gratuit && a.a !== "free") return;
+    if (etat.nonlus && lus[a.l]) return;
+    n++;
+    var art = el("article", lus[a.l] ? "lu" : "");
+    var lien = el("a"); lien.href = a.l; lien.target = "_blank"; lien.rel = "noopener noreferrer";
+    var meta = el("div", "meta");
+    meta.appendChild(el("span", "source", a.s));
+    meta.appendChild(el("span", null, "· " + a.c));
+    meta.appendChild(el("span", null, "· " + fmt(a.d)));
+    if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
+    if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
+    lien.appendChild(meta);
+    lien.appendChild(el("h2", null, a.t));
+    if (a.r) lien.appendChild(el("p", null, a.r));
+    lien.onclick = function () { lus[a.l] = Math.floor(Date.now() / 1000); store.set("lus", lus); art.className = "lu"; };
+    art.appendChild(lien);
+    main.appendChild(art);
+  });
+  if (!n) main.appendChild(el("p", "discret", "Aucun article."));
+}
+
+function maj() { store.set("filtres", etat); puces(); liste(); }
+
+document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };
+document.getElementById("nonlus").onclick = function () { etat.nonlus = !etat.nonlus; maj(); };
+document.getElementById("maj").textContent = "Mis à jour à " + fmt(DATA.generated);
+if (DATA.errors.length) {
+  var det = document.getElementById("erreurs"); det.hidden = false;
+  det.querySelector("summary").textContent = DATA.errors.length + " flux en erreur";
+  DATA.errors.forEach(function (e) { det.querySelector("ul").appendChild(el("li", null, e.source + " / " + e.section + " : " + e.message)); });
+}
+maj();
+</script>
+</body>
+</html>

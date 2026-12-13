@@ -1,0 +1,68 @@
+"""Vérifie les flux de feeds.py depuis ta machine.
+
+    python check_feeds.py              # tous les flux
+    python check_feeds.py "Le Soir"    # un seul média
+
+Pour chaque flux : état, nombre d'articles, date du plus récent, répartition
+gratuit / compte requis / payant, et les balises ou catégories inhabituelles
+trouvées (utile pour repérer comment un média signale ses articles payants).
+"""
+
+import socket
+import sys
+from collections import Counter
+from datetime import datetime, timezone
+from calendar import timegm
+
+import feedparser
+
+from collecte import TIMEOUT, USER_AGENT, access_level
+from feeds import FEEDS
+
+STANDARD_KEYS = {
+    "title", "title_detail", "link", "links", "summary", "summary_detail", "id", "guidislink",
+    "published", "published_parsed", "updated", "updated_parsed", "authors", "author",
+    "author_detail", "tags", "media_content", "media_thumbnail", "media_credit", "credit",
+    "content", "comments", "href", "media_description", "dcterms_accessrights",
+}
+
+
+def check(source, section, url):
+    print(f"\n{source} — {section}\n  {url}")
+    d = feedparser.parse(url, agent=USER_AGENT)
+    status = getattr(d, "status", None)
+    if status and status >= 400 or not d.entries:
+        reason = f"HTTP {status}" if status else (d.get("bozo_exception") or "aucun article")
+        print(f"  ERREUR : {reason}")
+        return False
+
+    dates = [timegm(e.published_parsed) for e in d.entries if e.get("published_parsed")]
+    newest = datetime.fromtimestamp(max(dates), timezone.utc).astimezone() if dates else None
+    access = Counter(access_level(e) for e in d.entries)
+    extra = Counter(k for e in d.entries for k in e.keys() if k not in STANDARD_KEYS)
+    tags = Counter(t.get("term") for e in d.entries for t in (e.get("tags") or []))
+
+    print(f"  OK : {len(d.entries)} articles"
+          + (f", le plus récent le {newest:%d/%m à %H:%M}" if newest else ""))
+    print(f"  Accès : {access.get('free', 0)} gratuits, {access.get('member', 0)} compte requis, "
+          f"{access.get('paying', 0)} payants")
+    if extra:
+        print("  Balises non standard :", ", ".join(f"{k} ({n})" for k, n in extra.most_common()))
+    if tags:
+        print("  Catégories :", ", ".join(f"{t} ({n})" for t, n in tags.most_common(15)))
+    return True
+
+
+def main():
+    socket.setdefaulttimeout(TIMEOUT)
+    wanted = sys.argv[1].lower() if len(sys.argv) > 1 else None
+    feeds = [f for f in FEEDS if not wanted or f[0].lower() == wanted]
+    if not feeds:
+        sys.exit(f"Aucun flux pour « {sys.argv[1]} ». Médias connus : "
+                 + ", ".join(sorted({f[0] for f in FEEDS})))
+    results = [check(*f) for f in feeds]
+    print(f"\n{sum(results)}/{len(results)} flux fonctionnent.")
+
+
+if __name__ == "__main__":
+    main()

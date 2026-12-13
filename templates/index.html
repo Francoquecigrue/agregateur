@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Actualités</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>Actualités</h1>
+  <form method="get" class="filtres">
+    <select name="source" onchange="this.form.submit()">
+      <option value="">Tous les médias</option>
+      {% for s in sources %}
+      <option value="{{ s }}" {% if s == source %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <label><input type="checkbox" name="gratuit" value="1" onchange="this.form.submit()" {% if hide_paid %}checked{% endif %}> Masquer le payant</label>
+    <label><input type="checkbox" name="nonlus" value="1" onchange="this.form.submit()" {% if unread %}checked{% endif %}> Non lus</label>
+  </form>
+  <form method="post" action="{{ url_for('manual_refresh') }}" class="maj">
+    <button type="submit">Rafraîchir</button>
+    <span class="discret">
+      {% if refreshing %}Mise à jour en cours…{% elif last %}Mis à jour à {{ last|date }}{% else %}Première collecte en cours, recharge dans un instant.{% endif %}
+    </span>
+  </form>
+</header>
+
+{% if errors %}
+<details class="erreurs">
+  <summary>{{ errors|length }} flux en erreur</summary>
+  <ul>{% for e in errors %}<li><code>{{ e.url }}</code> : {{ e.message }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+
+<main>
+  {% for a in articles %}
+  <article class="{% if a.read %}lu{% endif %}">
+    <div class="meta">
+      <span class="source">{{ a.source }}</span>
+      {% if a.section %}<span>· {{ a.section }}</span>{% endif %}
+      <span>· {{ a.published|date }}</span>
+      {% if a.access == 'paying' %}<span class="badge">payant</span>
+      {% elif a.access == 'member' %}<span class="badge membre">compte requis</span>{% endif %}
+    </div>
+    <h2><a href="{{ a.link }}" target="_blank" rel="noopener noreferrer" data-link="{{ a.link }}">{{ a.title }}</a></h2>
+    {% if a.summary %}<p>{{ a.summary }}</p>{% endif %}
+  </article>
+  {% else %}
+  <p class="discret">Aucun article pour l'instant.</p>
+  {% endfor %}
+</main>
+
+<script>
+  // Marquer comme lu au clic, sans recharger la page.
+  document.querySelectorAll("a[data-link]").forEach(function (a) {
+    a.addEventListener("click", function () {
+      var body = new URLSearchParams({ link: a.dataset.link });
+      navigator.sendBeacon("{{ url_for('mark_read') }}", body);
+      a.closest("article").classList.add("lu");
+    });
+  });
+</script>
+</body>
+</html>
