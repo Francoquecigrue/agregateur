@@ -88,7 +88,9 @@ def clusters(articles, since):
                 if i < j and recent[i]["s"] != recent[j]["s"]:
                     pairs[(i, j)] += 1
     for (i, j), shared in pairs.items():
-        if shared >= MIN_SHARED:
+        # assez de mots rares en commun, et une part suffisante des mots de chaque titre
+        smaller = max(1, min(len(toks[i] & rare), len(toks[j] & rare)))
+        if shared >= MIN_SHARED and shared / smaller >= 0.34:
             parent[find(i)] = find(j)
 
     groups = defaultdict(list)

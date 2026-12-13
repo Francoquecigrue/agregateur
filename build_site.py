@@ -118,6 +118,8 @@ CACHE_MAX = 8000
 def merge_history(history, articles, now):
     """Garde 7 jours d'articles (sans résumé) pour les tendances de la semaine."""
     by_link = {a["l"]: a for a in history if a.get("d", 0) >= now - HISTORY_DAYS * 86400}
+    for a in by_link.values():
+        a["t"] = (a.get("t") or "").replace("▁", " ")  # nettoyage d'anciennes traductions
     for a in articles:
         by_link[a["l"]] = {k: a.get(k) for k in ("l", "t", "s", "d", "i", "a", "th", "to", "tr")}
     return sorted(by_link.values(), key=lambda a: a["d"], reverse=True)
