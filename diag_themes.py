@@ -37,10 +37,13 @@ for source, section, url in FEEDS:
             cats[t.get("term")] += 1
     print("chemins :", chemins.most_common(25))
     print("catégories :", cats.most_common(25))
+    for e in d.entries[:12]:
+        if source == "VRT NWS":
+            print("   VRT", e.get("vrtns_nstag"), "|", e.get("vrtns_nslabeltag"), "|", e.get("title")[:60])
     for e in d.entries[:6]:
         print("  ", theme(section, e.get("tags"), source), "|", e.get("link"), "|", [t.get("term") for t in e.get("tags") or []][:4])
     print("clés :", sorted(d.entries[0].keys()) if d.entries else None)
-for source, urls in CANDIDATS.items():
+for source, urls in {}.items():
     for u in urls:
         d = feedparser.parse(u, agent=USER_AGENT)
         print(f"candidat {source} {u} -> {getattr(d, 'status', '?')} {len(d.entries)}")
