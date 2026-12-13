@@ -1,11 +1,11 @@
 name: Publier le site
 
+# En pause tant que Cloudflare n'est pas configuré : lancement manuel uniquement.
+# Pour réactiver, remettre :
+#   schedule:
+#     - cron: "*/30 * * * *"
 on:
-  schedule:
-    - cron: "*/30 * * * *"   # toutes les 30 min (GitHub peut retarder de quelques minutes)
-  workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
