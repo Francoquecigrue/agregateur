@@ -29,10 +29,10 @@ KEEP_LINKS = 25      # liens gardés par site
 # (média, rubrique, page de liste, motif des liens d'article ou None pour l'heuristique)
 SITES = [
     ("Médor", "Enquête", "https://medor.coop/", None),
-    ("Le Média", "À la une", "https://www.lemediatv.fr/", None),
+    ("Le Média", "À la une", "https://www.lemediatv.fr/articles", r"/articles/[a-z0-9-]+-[A-Za-z0-9_-]{16,}$"),
     ("Het Nieuwsblad", "Nieuws", "https://www.nieuwsblad.be/", r"/cnt/"),
     ("De Tijd", "Nieuws", "https://www.tijd.be/", None),
-    ("Apache", "Nieuws", "https://www.apache.be/", None),
+    ("Apache", "Nieuws", "https://www.apache.be/", r"/\d{4}/\d{2}/\d{2}/[a-z0-9-]+$"),
     ("Belga", "News", "https://www.belganewsagency.eu/", None),
     ("AP", "World", "https://apnews.com/world-news", r"/article/"),
 ]
@@ -174,6 +174,7 @@ def collect_site(name, section, url, pattern, cache, log=print):
 
 if __name__ == "__main__":
     import socket
+    import sys
     socket.setdefaulttimeout(TIMEOUT)
     for name, section, url, pattern in SITES:
         print(f"\n{name} — {url}")
@@ -183,6 +184,9 @@ if __name__ == "__main__":
                 continue
             links = article_links(url, _get(url), pattern)
             print(f"  {len(links)} liens d'article trouvés")
+            if len(sys.argv) > 1:
+                page = _get(url)
+                print("  Liens du site :", sorted(set(re.findall(r'href="(/[^"#?]{8,})"', page)))[:60])
             for l in links[:5]:
                 print("   ", l, "" if allowed(l) else "(interdit par robots.txt)")
             if links:
