@@ -24,4 +24,32 @@ FEEDS = [
     ("RTBF", "Monde", "https://rss.rtbf.be/article/rss/highlight_rtbfinfo_monde-europe.xml?source=internal"),
     ("RTBF", "Économie", "https://rss.rtbf.be/article/rss/highlight_rtbfinfo_info-economie.xml?source=internal"),
     ("RTBF", "Sport", "https://rss.rtbf.be/article/rss/highlight_rtbf_sport.xml?source=internal"),
+
+    # Le Monde
+    ("Le Monde", "À la une", "https://www.lemonde.fr/rss/une.xml"),
+    ("Le Monde", "International", "https://www.lemonde.fr/international/rss_full.xml"),
+    ("Le Monde", "Politique", "https://www.lemonde.fr/politique/rss_full.xml"),
+    ("Le Monde", "Économie", "https://www.lemonde.fr/economie/rss_full.xml"),
+    ("Le Monde", "Culture", "https://www.lemonde.fr/culture/rss_full.xml"),
+    ("Le Monde", "Planète", "https://www.lemonde.fr/planete/rss_full.xml"),
+
+    # Libération
+    ("Libération", "À la une", "https://www.liberation.fr/arc/outboundfeeds/rss-all/collection/accueil-une/?outputType=xml"),
+    ("Libération", "Politique", "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/politique/?outputType=xml"),
+    ("Libération", "International", "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/international/?outputType=xml"),
+    ("Libération", "Économie", "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/economie/?outputType=xml"),
+    ("Libération", "Culture", "https://www.liberation.fr/arc/outboundfeeds/rss-all/category/culture/?outputType=xml"),
+
+    # Le Figaro
+    ("Le Figaro", "À la une", "https://www.lefigaro.fr/rss/figaro_actualites.xml"),
+    ("Le Figaro", "Politique", "https://www.lefigaro.fr/rss/figaro_politique.xml"),
+    ("Le Figaro", "International", "https://www.lefigaro.fr/rss/figaro_international.xml"),
+    ("Le Figaro", "Économie", "https://www.lefigaro.fr/rss/figaro_economie.xml"),
+    ("Le Figaro", "Culture", "https://www.lefigaro.fr/rss/figaro_culture.xml"),
+
+    # Mediapart (entièrement réservé aux abonnés)
+    ("Mediapart", "À la une", "https://www.mediapart.fr/articles/feed"),
 ]
+
+# Médias dont tous les articles sont payants, même si le flux ne le dit pas.
+ALWAYS_PAYING = {"Mediapart"}

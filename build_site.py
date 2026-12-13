@@ -15,15 +15,17 @@ from pathlib import Path
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
-from feeds import FEEDS
+from feeds import ALWAYS_PAYING, FEEDS
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
-MAX_ARTICLES = 400
+MAX_ARTICLES = 900
+PER_FEED = 40  # pour qu'un média très prolifique n'écrase pas les autres
 
 # Thèmes communs aux trois médias, déduits de la rubrique du flux puis des catégories de l'article.
 THEMES = [
-    ("Belgique", ("belgique", "politique belge", "politique", "régions", "regions", "bruxelles",
+    ("France", ("france", "politique française", "assemblée", "élysée", "société française")),
+    ("Belgique", ("belgique", "politique belge", "régions", "regions", "bruxelles",
                   "wallonie", "flandre", "judiciaire", "mobilit", "enseignement", "brabant", "liège",
                   "hainaut", "namur")),
     ("Monde", ("monde", "international", "europe", "union europ", "ukraine", "moyen-orient", "amérique",
@@ -37,10 +39,13 @@ THEMES = [
     ("Société", ("société", "societe", "lifestyle", "magazine")),
     ("Opinions", ("opinion", "edito", "débat", "chronique", "entretien")),
 ]
-GENERIC_SECTIONS = {"général", "info", "dernière minute"}
+GENERIC_SECTIONS = {"général", "info", "dernière minute", "à la une"}
 
 
-def theme(section, tags):
+BELGIAN = {"La Libre", "Le Soir", "RTBF"}
+
+
+def theme(section, tags, source=""):
     candidates = [] if section.lower() in GENERIC_SECTIONS else [section]
     candidates += [t.get("term") or "" for t in tags or []]
     for text in candidates:
@@ -48,6 +53,8 @@ def theme(section, tags):
         for name, keywords in THEMES:
             if any(k in low for k in keywords):
                 return name
+        if "politique" in low:  # « Politique » seul : politique nationale du média
+            return "Belgique" if source in BELGIAN else "France"
     return "Autres"
 
 
@@ -63,12 +70,12 @@ def collect():
         except Exception as exc:
             errors.append({"source": source, "section": section, "message": str(exc)[:150]})
             continue
-        for e in d.entries:
+        for e in d.entries[:PER_FEED]:
             link = (e.get("link") or "").strip()
             title = (e.get("title") or "").strip()
             if not link or not title:
                 continue
-            access = access_level(e)
+            access = "paying" if source in ALWAYS_PAYING else access_level(e)
             if link in articles:  # même article dans deux flux : garder l'info la plus restrictive
                 if access != "free":
                     articles[link]["a"] = access
@@ -76,7 +83,7 @@ def collect():
             articles[link] = {
                 "l": link, "t": html.unescape(title), "r": clean_summary(e.get("summary")),
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
-                "i": image_url(e), "th": theme(section, e.get("tags")),
+                "i": image_url(e), "th": theme(section, e.get("tags"), source),
             }
     items = sorted(articles.values(), key=lambda a: a["d"], reverse=True)[:MAX_ARTICLES]
     present = {a["th"] for a in items}
