@@ -51,5 +51,12 @@ FEEDS = [
     ("Mediapart", "À la une", "https://www.mediapart.fr/articles/feed"),
 ]
 
+# Groupes de médias proposés comme filtres (un média peut être dans plusieurs groupes).
+GROUPS = [
+    ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
+    ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
+    ("Indépendants français", ["Mediapart"]),
+]
+
 # Médias dont tous les articles sont payants, même si le flux ne le dit pas.
 ALWAYS_PAYING = {"Mediapart"}

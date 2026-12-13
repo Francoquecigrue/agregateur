@@ -41,18 +41,30 @@
     .source { font-weight:600; color:var(--texte); }
     .badge { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; color:var(--badge); background:var(--badge-fond); }
     details { font-size:.8rem; color:var(--discret); margin:.6rem 0 0; }
+    .actions { display:flex; gap:.5rem; margin-top:.55rem; }
+    .action { font:inherit; font-size:.78rem; padding:.25rem .65rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:var(--discret); }
+    .action.on { color:var(--texte); border-color:var(--texte); }
+    .panneau { margin-top:.5rem; padding:.6rem .7rem; border:1px solid var(--ligne); border-radius:10px; font-size:.88rem; display:grid; gap:.4rem; }
+    .panneau label { display:flex; gap:.5rem; align-items:center; }
+    .entete-liste { display:flex; justify-content:space-between; align-items:center; margin-top:1rem; }
+    .entete-liste h2 { font-size:1.1rem; margin:0; }
+    .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
 </head>
 <body>
 <header>
   <div class="ligne1"><h1>Actualités</h1><span class="discret" id="maj"></span></div>
   <div class="discret" id="aujourdhui"></div>
-  <div class="puces" id="sources"></div>
-  <div class="puces" id="themes"></div>
-  <div class="puces">
-    <button class="puce" id="vue" aria-pressed="false">Vue liste</button>
-    <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
-    <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
+  <div class="puces" id="vues"></div>
+  <div id="filtres">
+    <div class="puces" id="groupes"></div>
+    <div class="puces" id="sources"></div>
+    <div class="puces" id="themes"></div>
+    <div class="puces">
+      <button class="puce" id="vue" aria-pressed="false">Vue liste</button>
+      <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
+      <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
+    </div>
   </div>
   <details id="erreurs" hidden><summary></summary><ul></ul></details>
 </header>
@@ -60,50 +72,44 @@
 
 <script>
 var DATA = /*DATA*/null;
+var PLUS_TARD = "À lire plus tard";
+var COULEURS = { "La Libre": "#2563eb", "Le Soir": "#dc2626", "RTBF": "#0d9488", "Le Monde": "#475569",
+                 "Libération": "#e11d48", "Le Figaro": "#1d4ed8", "Mediapart": "#ea580c" };
 var store = {
-  get: function (k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
+  get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 };
-var etat = Object.assign({ source: "", theme: "", gratuit: false, nonlus: false, liste: false },
+var etat = Object.assign({ vue: "", groupe: "", source: "", theme: "", gratuit: false, nonlus: false, liste: false },
                          store.get("filtres", {}));
 var lus = store.get("lus", {});
+// Listes : { nom: [liens] } ; articles sauvegardés : { lien: article } (gardés même s'ils sortent des flux)
+var listes = store.get("listes", {});
+var sauves = store.get("sauves", {});
+if (!listes[PLUS_TARD]) listes[PLUS_TARD] = [];
 
-// oublier les articles lus de plus de 30 jours
 var limite = Date.now() / 1000 - 30 * 86400;
 Object.keys(lus).forEach(function (k) { if (lus[k] < limite) delete lus[k]; });
 store.set("lus", lus);
+
+function enregistrer() {
+  // ne garder que les articles encore dans au moins une liste
+  var garder = {};
+  Object.keys(listes).forEach(function (n) { listes[n].forEach(function (l) { garder[l] = true; }); });
+  Object.keys(sauves).forEach(function (l) { if (!garder[l]) delete sauves[l]; });
+  store.set("listes", listes); store.set("sauves", sauves);
+}
+function dansListe(nom, a) { return listes[nom].indexOf(a.l) >= 0; }
+function basculer(nom, a) {
+  var i = listes[nom].indexOf(a.l);
+  if (i >= 0) listes[nom].splice(i, 1); else { listes[nom].unshift(a.l); sauves[a.l] = a; }
+  enregistrer();
+}
 
 function fmt(ts) {
   var d = new Date(ts * 1000), auj = new Date();
   var h = d.toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" });
   return d.toDateString() === auj.toDateString() ? h : d.toLocaleDateString("fr-BE", { day: "2-digit", month: "2-digit" }) + " " + h;
 }
-function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
-
-function puces() {
-  var box = document.getElementById("sources"); box.innerHTML = "";
-  [""].concat(DATA.sources).forEach(function (s) {
-    var b = el("button", "puce", s || "Tous");
-    b.setAttribute("aria-pressed", etat.source === s);
-    b.onclick = function () { etat.source = s; maj(); };
-    box.appendChild(b);
-  });
-  var tbox = document.getElementById("themes"); tbox.innerHTML = "";
-  [""].concat(DATA.themes || []).forEach(function (t) {
-    var b = el("button", "puce", t || "Tous les thèmes");
-    b.setAttribute("aria-pressed", etat.theme === t);
-    b.onclick = function () { etat.theme = t; maj(); };
-    tbox.appendChild(b);
-  });
-  if (etat.theme && (DATA.themes || []).indexOf(etat.theme) < 0) etat.theme = "";
-  document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
-  document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
-  document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
-}
-
-var COULEURS = { "La Libre": "#2563eb", "Le Soir": "#dc2626", "RTBF": "#0d9488", "Le Monde": "#475569",
-                 "Libération": "#e11d48", "Le Figaro": "#1d4ed8", "Mediapart": "#ea580c" };
-
 function jour(ts) {
   var d = new Date(ts * 1000), auj = new Date(), hier = new Date();
   hier.setDate(auj.getDate() - 1);
@@ -111,50 +117,156 @@ function jour(ts) {
   if (d.toDateString() === hier.toDateString()) return "Hier";
   return d.toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 }
+function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function puce(label, actif, action) {
+  var b = el("button", "puce", label); b.setAttribute("aria-pressed", !!actif); b.onclick = action; return b;
+}
+function rangee(id, items) { var box = document.getElementById(id); box.innerHTML = ""; items.forEach(function (i) { box.appendChild(i); }); }
+
+function sourcesDuGroupe() {
+  var g = (DATA.groups || []).filter(function (g) { return g.name === etat.groupe; })[0];
+  return g ? g.sources : DATA.sources;
+}
+
+function entetes() {
+  var vues = [puce("Fil", !etat.vue, function () { etat.vue = ""; maj(); })];
+  Object.keys(listes).forEach(function (n) {
+    vues.push(puce(n + " (" + listes[n].length + ")", etat.vue === n, function () { etat.vue = n; maj(); }));
+  });
+  vues.push(puce("+ Nouvelle liste", false, function () { var n = nouvelleListe(); if (n) { etat.vue = n; maj(); } }));
+  rangee("vues", vues);
+  document.getElementById("filtres").hidden = !!etat.vue;
+
+  var groupes = [puce("Tous les médias", !etat.groupe, function () { etat.groupe = ""; etat.source = ""; maj(); })];
+  (DATA.groups || []).forEach(function (g) {
+    groupes.push(puce(g.name, etat.groupe === g.name, function () { etat.groupe = g.name; etat.source = ""; maj(); }));
+  });
+  rangee("groupes", groupes);
+
+  var srcs = sourcesDuGroupe();
+  if (etat.source && srcs.indexOf(etat.source) < 0) etat.source = "";
+  rangee("sources", [puce(etat.groupe ? "Tout le groupe" : "Tous", !etat.source, function () { etat.source = ""; maj(); })]
+    .concat(srcs.map(function (s) { return puce(s, etat.source === s, function () { etat.source = s; maj(); }); })));
+
+  if (etat.theme && (DATA.themes || []).indexOf(etat.theme) < 0) etat.theme = "";
+  rangee("themes", [puce("Tous les thèmes", !etat.theme, function () { etat.theme = ""; maj(); })]
+    .concat((DATA.themes || []).map(function (t) { return puce(t, etat.theme === t, function () { etat.theme = t; maj(); }); })));
+
+  document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
+  document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
+  document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
+}
+
+function nouvelleListe() {
+  var n = (prompt("Nom de la nouvelle liste") || "").trim();
+  if (!n) return null;
+  if (!listes[n]) { listes[n] = []; enregistrer(); }
+  return n;
+}
+
+function panneauListes(a, art, zone) {
+  if (zone.firstChild) { zone.innerHTML = ""; return; }
+  var p = el("div", "panneau");
+  Object.keys(listes).forEach(function (n) {
+    var lab = el("label"); var c = el("input"); c.type = "checkbox"; c.checked = dansListe(n, a);
+    c.onchange = function () { basculer(n, a); entetes(); majActions(a, art); };
+    lab.appendChild(c); lab.appendChild(document.createTextNode(n)); p.appendChild(lab);
+  });
+  var b = el("button", "action", "+ Nouvelle liste");
+  b.onclick = function () { var n = nouvelleListe(); if (n) { basculer(n, a); entetes(); zone.innerHTML = ""; panneauListes(a, art, zone); majActions(a, art); } };
+  p.appendChild(b);
+  zone.appendChild(p);
+}
+
+function majActions(a, art) {
+  var t = art.querySelector(".plustard");
+  var on = dansListe(PLUS_TARD, a);
+  t.textContent = on ? "✓ À lire plus tard" : "☆ À lire plus tard";
+  t.classList.toggle("on", on);
+  var autres = Object.keys(listes).filter(function (n) { return n !== PLUS_TARD && dansListe(n, a); });
+  var b = art.querySelector(".enliste");
+  b.textContent = autres.length ? "✓ " + autres.join(", ") : "＋ Liste";
+  b.classList.toggle("on", autres.length > 0);
+}
+
+function carte(a, une) {
+  var art = el("article", (une ? "une " : "") + (lus[a.l] ? "lu" : ""));
+  var lien = el("a"); lien.href = a.l; lien.target = "_blank"; lien.rel = "noopener noreferrer";
+  var corps = el("div", "corps");
+  var meta = el("div", "meta");
+  var pastille = el("span", "pastille"); pastille.style.background = COULEURS[a.s] || "var(--discret)";
+  meta.appendChild(pastille);
+  meta.appendChild(el("span", "source", a.s));
+  meta.appendChild(el("span", null, "· " + (a.th && a.th !== "Autres" ? a.th : a.c)));
+  meta.appendChild(el("span", null, "· " + fmt(a.d)));
+  if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
+  if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
+  corps.appendChild(meta);
+  corps.appendChild(el("h2", null, a.t));
+  if (a.r) corps.appendChild(el("p", null, a.r));
+  if (a.i) {
+    var img = el("img", "vignette"); img.src = a.i; img.alt = ""; img.loading = "lazy";
+    img.referrerPolicy = "no-referrer"; img.onerror = function () { img.remove(); art.classList.remove("une"); };
+    if (une) lien.appendChild(img);
+    lien.appendChild(corps);
+    if (!une) lien.appendChild(img);
+  } else {
+    lien.appendChild(corps);
+  }
+  lien.onclick = function () { lus[a.l] = Math.floor(Date.now() / 1000); store.set("lus", lus); art.classList.add("lu"); };
+  art.appendChild(lien);
+
+  var actions = el("div", "actions");
+  var zone = el("div");
+  var t = el("button", "action plustard");
+  t.onclick = function () {
+    basculer(PLUS_TARD, a); entetes(); majActions(a, art);
+    if (etat.vue === PLUS_TARD && !dansListe(PLUS_TARD, a)) art.remove();
+  };
+  var b = el("button", "action enliste");
+  b.onclick = function () { panneauListes(a, art, zone); };
+  actions.appendChild(t); actions.appendChild(b);
+  art.appendChild(actions); art.appendChild(zone);
+  majActions(a, art);
+  return art;
+}
 
 function liste() {
   var main = document.getElementById("liste"); main.innerHTML = "";
+  if (etat.vue) {
+    if (!listes[etat.vue]) { etat.vue = ""; return maj(); }
+    var ent = el("div", "entete-liste");
+    ent.appendChild(el("h2", null, etat.vue));
+    if (etat.vue !== PLUS_TARD) {
+      var sup = el("button", "action", "Supprimer la liste");
+      sup.onclick = function () {
+        if (confirm("Supprimer la liste « " + etat.vue + " » ?")) { delete listes[etat.vue]; enregistrer(); etat.vue = ""; maj(); }
+      };
+      ent.appendChild(sup);
+    }
+    main.appendChild(ent);
+    var items = listes[etat.vue].map(function (l) { return sauves[l]; }).filter(Boolean);
+    items.forEach(function (a) { main.appendChild(carte(a, !!a.i && !etat.liste)); });
+    if (!items.length) main.appendChild(el("p", "discret", "Cette liste est vide. Ajoute des articles depuis le fil avec les boutons sous chaque article."));
+    return;
+  }
+  var srcs = sourcesDuGroupe();
   var n = 0, dernierJour = null;
   DATA.articles.forEach(function (a) {
+    if (srcs.indexOf(a.s) < 0) return;
     if (etat.source && a.s !== etat.source) return;
     if (etat.theme && a.th !== etat.theme) return;
     if (etat.gratuit && a.a !== "free") return;
     if (etat.nonlus && lus[a.l]) return;
     var j = jour(a.d);
     if (j !== dernierJour) { main.appendChild(el("div", "jour", j)); dernierJour = j; }
-    var une = a.i && (!etat.liste || n === 0);
+    main.appendChild(carte(a, a.i && (!etat.liste || n === 0)));
     n++;
-    var art = el("article", (une ? "une " : "") + (lus[a.l] ? "lu" : ""));
-    var lien = el("a"); lien.href = a.l; lien.target = "_blank"; lien.rel = "noopener noreferrer";
-    var corps = el("div", "corps");
-    var meta = el("div", "meta");
-    var pastille = el("span", "pastille"); pastille.style.background = COULEURS[a.s] || "var(--discret)";
-    meta.appendChild(pastille);
-    meta.appendChild(el("span", "source", a.s));
-    meta.appendChild(el("span", null, "· " + (a.th && a.th !== "Autres" ? a.th : a.c)));
-    meta.appendChild(el("span", null, "· " + fmt(a.d)));
-    if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
-    if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
-    corps.appendChild(meta);
-    corps.appendChild(el("h2", null, a.t));
-    if (a.r) corps.appendChild(el("p", null, a.r));
-    if (a.i) {
-      var img = el("img", "vignette"); img.src = a.i; img.alt = ""; img.loading = n > 3 ? "lazy" : "eager";
-      img.referrerPolicy = "no-referrer"; img.onerror = function () { img.remove(); art.classList.remove("une"); };
-      if (une) lien.appendChild(img);
-      lien.appendChild(corps);
-      if (!une) lien.appendChild(img);
-    } else {
-      lien.appendChild(corps);
-    }
-    lien.onclick = function () { lus[a.l] = Math.floor(Date.now() / 1000); store.set("lus", lus); art.classList.add("lu"); };
-    art.appendChild(lien);
-    main.appendChild(art);
   });
   if (!n) main.appendChild(el("p", "discret", "Aucun article."));
 }
 
-function maj() { store.set("filtres", etat); puces(); liste(); }
+function maj() { store.set("filtres", etat); entetes(); liste(); }
 
 document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; maj(); };
 document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };

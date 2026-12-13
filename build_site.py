@@ -15,7 +15,7 @@ from pathlib import Path
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
-from feeds import ALWAYS_PAYING, FEEDS
+from feeds import ALWAYS_PAYING, FEEDS, GROUPS
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
@@ -89,7 +89,8 @@ def collect():
     present = {a["th"] for a in items}
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors,
-            "sources": sorted({f[0] for f in FEEDS}), "themes": themes}
+            "sources": list(dict.fromkeys(f[0] for f in FEEDS)), "themes": themes,
+            "groups": [{"name": n, "sources": m} for n, m in GROUPS]}
 
 
 def main():
