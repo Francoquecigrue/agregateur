@@ -55,6 +55,12 @@ def check(source, section, url):
     imgs = [image_url(e) for e in d.entries]
     print(f"  Images : {sum(1 for i in imgs if i)}/{len(d.entries)} articles"
           + (f", ex. {next(i for i in imgs if i)}" if any(imgs) else ""))
+    if not any(imgs):
+        e = d.entries[0]
+        print("  Pas d'image trouvée. Champs du premier article :", ", ".join(sorted(e.keys())))
+        for k in ("media_content", "media_thumbnail", "links", "content"):
+            if e.get(k):
+                print(f"    {k} : {str(e.get(k))[:300]}")
     if extra:
         print("  Balises non standard :", ", ".join(f"{k} ({n})" for k, n in extra.most_common()))
     if tags:
