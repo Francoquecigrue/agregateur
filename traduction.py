@@ -25,7 +25,7 @@ _translators = {}
 
 
 def key(text):
-    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+    return "v2" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
 def _get(url):
@@ -67,7 +67,11 @@ def _run(src, dst, texts):
     tokens = [sp.encode(t, out_type=str) for t in texts]
     results = translator.translate_batch(tokens, beam_size=2, max_batch_size=32,
                                          max_decoding_length=256)
-    return [sp.decode(r.hypotheses[0]) for r in results]
+    out = []
+    for r in results:
+        text = sp.decode_pieces(r.hypotheses[0]).replace("▁", " ")
+        out.append(re.sub(r"\s+", " ", text).strip())
+    return out
 
 
 def _sentences(text):
