@@ -3,7 +3,7 @@ name: Diagnostic des flux
 on:
   workflow_dispatch:   # « Run workflow » dans l'onglet Actions
   push:
-    paths: [feeds.py, check_feeds.py, candidats.py]
+    paths: [feeds.py, check_feeds.py, candidats.py, reconstruit.py]
 
 permissions:
   contents: read
@@ -22,3 +22,4 @@ jobs:
       - run: python check_feeds.py
       - if: hashFiles('candidats.py') != ''
         run: python check_feeds.py --candidats
+      - run: python reconstruit.py
