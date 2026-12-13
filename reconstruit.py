@@ -31,6 +31,8 @@ KEEP_LINKS = 25      # liens gardés par site
 # Le Média et Belga (pages construites en JavaScript, sans liens ni métadonnées lisibles).
 SITES = [
     ("Apache", "Nieuws", "https://www.apache.be/", r"/\d{4}/\d{2}/\d{2}/[a-z0-9-]+$"),
+    ("MO*", "Nieuws", "https://www.mo.be/", r"^https://www\.mo\.be/(analyse|interview|reportage|essay|column|nieuws|artikel)/[^/]+$"),
+    ("Investigate Europe", "Général", "https://www.investigate-europe.eu/", r"^https://www\.investigate-europe\.eu/posts/[^/]+$"),
 ]
 
 EXCLUDE = re.compile(r"/(tag|tags|auteur|author|authors|category|categorie|rubriek|page|login|"
@@ -166,25 +168,19 @@ def collect_site(name, section, url, pattern, cache, log=print):
         if not m or not m.get("t") or "erreur" in m:
             continue
         m.setdefault("vu", now)  # première fois qu'on voit l'article, si la page n'a pas de date
-        out.append({"l": link, "t": m["t"], "r": m.get("r") or "", "i": m.get("i"),
+        titre = re.sub(rf"\s+[–|-]\s+{re.escape(name)}\s*$", "", m["t"])  # « Titre – MO* »
+        out.append({"l": link, "t": titre, "r": m.get("r") or "", "i": m.get("i"),
                     "d": m.get("d") or m["vu"], "a": m.get("a", "free"),
                     "s": name, "c": section, "rb": 1})
     log(f"  {name} : {len(links)} liens, {len(fresh)} pages lues, {len(out)} articles")
     return out
 
 
-# Sites à l'essai (affichés par le diagnostic, pas encore collectés)
-ESSAIS = [
-    ("MO*", "Nieuws", "https://www.mo.be/", None),
-    ("Investigate Europe", "Général", "https://www.investigate-europe.eu/", None),
-]
-
-
 if __name__ == "__main__":
     import socket
     import sys
     socket.setdefaulttimeout(TIMEOUT)
-    for name, section, url, pattern in SITES + ESSAIS:
+    for name, section, url, pattern in SITES:
         print(f"\n{name} — {url}")
         try:
             if not allowed(url):

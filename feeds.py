@@ -111,11 +111,11 @@ GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
     ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
     ("International", ["BBC", "Al Jazeera", "The Guardian", "DW", "New York Times", "Politico Europe", "ANSA",
-                       "The Intercept", "openDemocracy"]),
+                       "The Intercept", "openDemocracy", "Investigate Europe"]),
     ("International en français", ["France 24", "RFI", "Euronews", "BBC Afrique", "Courrier international",
                                    "Le Monde diplomatique", "The Conversation"]),
     ("Presse flamande", ["VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack"]),
-    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried", "Médor", "Apache", "Tchak", "DeWereldMorgen"]),
+    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried", "Médor", "Apache", "Tchak", "DeWereldMorgen", "MO*"]),
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
                                "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast",
                                "Mediacités", "Marsactu", "Splann!", "Vert", "Bon Pote", "Le Grand Continent",
@@ -126,5 +126,5 @@ GROUPS = [
 ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
 
 # Langue des médias qui ne publient pas en français (bouton « Traduire »).
-LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache", "DeWereldMorgen")}
+LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache", "DeWereldMorgen", "MO*")}
 # Les médias en anglais restent en version originale (choix d'Arnaud).

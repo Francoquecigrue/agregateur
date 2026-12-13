@@ -56,7 +56,7 @@ BROAD_SECTIONS = {"monde"}
 
 
 BELGIAN = {"La Libre", "Le Soir", "RTBF", "VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache",
-           "Alter Échos", "Daardaar", "Wilfried", "Médor", "Tchak", "DeWereldMorgen"}
+           "Alter Échos", "Daardaar", "Wilfried", "Médor", "Tchak", "DeWereldMorgen", "MO*"}
 
 
 def theme(section, tags, source="", link=""):
@@ -140,7 +140,7 @@ def collect():
     present = {a["th"] for a in items}
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
-            "sources": list(dict.fromkeys(f[0] for f in FEEDS)), "themes": themes,
+            "sources": list(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES])), "themes": themes,
             "groups": [{"name": n, "sources": m} for n, m in GROUPS],
             "langues": LANGUAGES}
 
