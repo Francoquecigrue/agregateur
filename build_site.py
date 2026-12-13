@@ -22,6 +22,7 @@ from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES
 from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
 import reconstruit
+import classement
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
@@ -54,20 +55,47 @@ GENERIC_SECTIONS = {"général", "info", "dernière minute", "à la une", "nieuw
 BROAD_SECTIONS = {"monde"}
 
 
-BELGIAN = {"La Libre", "Le Soir", "RTBF"}
+BELGIAN = {"La Libre", "Le Soir", "RTBF", "VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache",
+           "Alter Échos", "Daardaar", "Wilfried", "Médor"}
 
 
-def theme(section, tags, source=""):
+def theme(section, tags, source="", link=""):
     candidates = [] if section.lower() in GENERIC_SECTIONS else [section]
-    candidates += [t.get("term") or "" for t in tags or []]
+    terms = [t.get("term") or "" for t in tags or []]
+    candidates += terms
     for text in candidates:
         low = text.lower()
         for name, keywords in THEMES:
             if any(k in low for k in keywords):
                 return name
-        if "politique" in low:  # « Politique » seul : politique nationale du média
+        if "politique" in low or "politiek" in low:  # « Politique » seul : politique nationale du média
             return "Belgique" if source in BELGIAN else "France"
-    return "Autres"
+    # rubrique lue dans l'adresse, puis catégories néerlandaises (presse flamande surtout)
+    found = classement.par_adresse(link) or classement.par_categorie_nl(terms)
+    if found == "Belgique" and source not in BELGIAN and "politi" in (link or ""):
+        found = "France"
+    return found or "Autres"
+
+
+def reclasser(articles):
+    """Dernier recours pour les « Autres » : mots-clés du titre et du résumé (français, et original traduit)."""
+    n = 0
+    for a in articles:
+        if a["th"] != "Autres":
+            continue
+        th = classement.par_mots(a.get("r") or "", a.get("ro") or "", titre=f"{a['t']} {a.get('to') or ''}")
+        if th == "Belgique" and a["s"] not in BELGIAN:
+            th = None  # un média étranger qui parle de la Belgique : laisser tel quel
+        if th:
+            a["th"], n = th, n + 1
+    return n
+
+
+def tags_of(e):
+    tags = list(e.get("tags") or [])
+    if e.get("vrtns_nstag"):  # VRT NWS : rubrique dans une balise propre (Binnenland, Politiek, Duitsland…)
+        tags.append({"term": e["vrtns_nstag"]})
+    return tags
 
 
 def collect():
@@ -95,14 +123,14 @@ def collect():
             articles[link] = {
                 "l": link, "t": html.unescape(title), "r": clean_summary(e.get("summary")),
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
-                "i": image_url(e), "th": theme(section, e.get("tags"), source),
+                "i": image_url(e), "th": theme(section, tags_of(e), source, link),
             }
     # médias sans flux RSS : flux reconstruit à partir des métadonnées publiques des pages
     rcache = load_published("reconstruit.json", {})
     for name, section, url, pattern in reconstruit.SITES:
         try:
             for a in reconstruit.collect_site(name, section, url, pattern, rcache):
-                a["th"] = theme(section, [{"term": section}], name)
+                a["th"] = theme(section, [{"term": section}], name, a["l"])
                 articles.setdefault(a["l"], a)
         except Exception as exc:
             errors.append({"source": name, "section": section, "message": f"flux reconstruit : {str(exc)[:120]}"})
@@ -155,6 +183,10 @@ def main():
         import traceback
         print(f"Traduction impossible : {exc!r}")
         traceback.print_exc()
+    autres = sum(a["th"] == "Autres" for a in data["articles"])
+    print(f"Reclassés par mots-clés : {reclasser(data['articles'])} sur {autres} « Autres »")
+    present = {a["th"] for a in data["articles"]}
+    data["themes"] = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     used = {tkey(t) for a in data["articles"] if a.get("tr") for t in (a["to"], short_summary(a.get("ro") or "")) if t}
     cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
     cache = dict(list(cache.items())[-CACHE_MAX:])
@@ -187,6 +219,11 @@ def main():
     for a in data["articles"]:
         counts[a["th"]] = counts.get(a["th"], 0) + 1
     print("Thèmes :", ", ".join(f"{t} {counts[t]}" for t in data["themes"]))
+    par_source = {}
+    for a in data["articles"]:
+        n, tot = par_source.get(a["s"], (0, 0))
+        par_source[a["s"]] = (n + (a["th"] == "Autres"), tot + 1)
+    print("Autres par média :", ", ".join(f"{s} {n}/{t}" for s, (n, t) in sorted(par_source.items(), key=lambda x: -x[1][0]) if n))
     print(f"Historique : {len(history)} articles sur {data['historique_jours']} jours")
     for name in ("tendances", "semaine"):
         print(f"{name} : {len(data[name])} sujets")
