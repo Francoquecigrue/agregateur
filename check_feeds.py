@@ -16,7 +16,7 @@ from calendar import timegm
 
 import feedparser
 
-from collecte import TIMEOUT, USER_AGENT, access_level
+from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary
 from feeds import FEEDS
 
 STANDARD_KEYS = {
@@ -46,6 +46,12 @@ def check(source, section, url):
           + (f", le plus récent le {newest:%d/%m à %H:%M}" if newest else ""))
     print(f"  Accès : {access.get('free', 0)} gratuits, {access.get('member', 0)} compte requis, "
           f"{access.get('paying', 0)} payants")
+    full = [e for e in d.entries if e.get("content")]
+    lens = sorted(len(clean_summary(e.get("summary"), limit=10**6)) for e in d.entries)
+    full_lens = sorted(len(clean_summary(e.content[0].get("value"), limit=10**6)) for e in full)
+    print(f"  Résumé : {lens[len(lens) // 2]} caractères en médiane (max {lens[-1]})")
+    print(f"  Texte complet (content:encoded) : {len(full)}/{len(d.entries)} articles"
+          + (f", {full_lens[len(full_lens) // 2]} caractères en médiane" if full else ""))
     if extra:
         print("  Balises non standard :", ", ".join(f"{k} ({n})" for k, n in extra.most_common()))
     if tags:
