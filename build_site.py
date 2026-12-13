@@ -9,17 +9,23 @@ filtres et état « lu » fonctionnent dans le navigateur (mémorisés sur le t�
 import html
 import json
 import socket
+import os
 import time
+import urllib.request
 from pathlib import Path
 
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
 from feeds import ALWAYS_PAYING, FEEDS, GROUPS
+from tendances import clusters
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
 MAX_ARTICLES = 900
+HISTORY_DAYS = 7
+# adresse du site publié : on y relit l'historique de la collecte précédente
+SITE_URL = os.environ.get("SITE_URL", "https://francoquecigrue.github.io/agregateur/")
 PER_FEED = 40  # pour qu'un média très prolifique n'écrase pas les autres
 
 # Thèmes communs aux trois médias, déduits de la rubrique du flux puis des catégories de l'article.
@@ -93,10 +99,34 @@ def collect():
             "groups": [{"name": n, "sources": m} for n, m in GROUPS]}
 
 
+def load_history():
+    try:
+        req = urllib.request.Request(SITE_URL + "historique.json", headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception as exc:
+        print(f"Historique indisponible ({exc}), on repart de zéro")
+        return []
+
+
+def merge_history(history, articles, now):
+    """Garde 7 jours d'articles (sans résumé) pour les tendances de la semaine."""
+    by_link = {a["l"]: a for a in history if a.get("d", 0) >= now - HISTORY_DAYS * 86400}
+    for a in articles:
+        by_link[a["l"]] = {k: a.get(k) for k in ("l", "t", "s", "d", "i", "a", "th")}
+    return sorted(by_link.values(), key=lambda a: a["d"], reverse=True)
+
+
 def main():
     socket.setdefaulttimeout(TIMEOUT)
     data = collect()
+    now = data["generated"]
+    history = merge_history(load_history(), data["articles"], now)
+    data["tendances"] = clusters(history, now - 36 * 3600)[:15]
+    data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400)[:15]
+    data["historique_jours"] = round((now - min(a["d"] for a in history)) / 86400, 1) if history else 0
     OUT.mkdir(exist_ok=True)
+    (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)
     (OUT / "index.html").write_text(page, encoding="utf-8")
@@ -110,6 +140,11 @@ def main():
     for a in data["articles"]:
         counts[a["th"]] = counts.get(a["th"], 0) + 1
     print("Thèmes :", ", ".join(f"{t} {counts[t]}" for t in data["themes"]))
+    print(f"Historique : {len(history)} articles sur {data['historique_jours']} jours")
+    for name in ("tendances", "semaine"):
+        print(f"{name} : {len(data[name])} sujets")
+        for c in data[name][:8]:
+            print(f"  [{c['sources']} médias, {c['n']} art.] {' · '.join(c['label'])} — {c['articles'][0]['t'][:70]}")
     for e in data["errors"]:
         print(f"  ERREUR {e['source']} / {e['section']} : {e['message']}")
 
