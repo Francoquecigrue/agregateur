@@ -1,0 +1,22 @@
+name: Diagnostic des flux
+
+on:
+  workflow_dispatch:   # « Run workflow » dans l'onglet Actions
+  push:
+    paths: [feeds.py, check_feeds.py]
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python check_feeds.py
