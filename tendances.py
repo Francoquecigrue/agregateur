@@ -11,7 +11,7 @@ from collections import Counter, defaultdict
 
 MIN_SOURCES = 3
 MIN_SHARED = 2       # mots rares en commun pour relier deux articles
-MAX_CLUSTER = 40
+MAX_CLUSTER = 80
 
 STOP = set("""
 a ai aie aient aies ait alors apres au aucun aussi autre autres aux avait avant avec avoir ayant

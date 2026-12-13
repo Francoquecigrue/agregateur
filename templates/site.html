@@ -51,6 +51,16 @@
     .recherche { display:flex; gap:.5rem; margin-top:.6rem; }
     .recherche input { flex:1; min-width:0; font:inherit; font-size:.95rem; padding:.45rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
     .recherche button { font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; white-space:nowrap; }
+    .tendance { padding:1rem 0; border-bottom:1px solid var(--ligne); }
+    .tendance h2 { font-size:1.1rem; margin:.15rem 0 .5rem; }
+    .tendance .vignette { width:100%; height:auto; aspect-ratio:16/9; margin:0 0 .6rem; }
+    .tendance ul { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
+    .tendance li a { color:inherit; text-decoration:none; font-size:.92rem; }
+    .tendance li .meta { display:inline-flex; margin-right:.35rem; }
+    .mots { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; }
+    .note { margin:.5rem 0 0; padding:.45rem .65rem; border-left:3px solid var(--badge); background:var(--badge-fond); color:var(--texte); font-size:.88rem; border-radius:0 6px 6px 0; white-space:pre-wrap; }
+    .panneau textarea { font:inherit; font-size:.88rem; width:100%; min-height:4.5rem; padding:.4rem .5rem; border:1px solid var(--ligne); border-radius:8px; background:transparent; color:inherit; }
+    .nouveau { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; background:var(--actif); color:var(--actif-texte); }
     .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
 </head>
@@ -97,6 +107,11 @@ var recherche = "";
 function norm(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 // Listes : { nom: [liens] } ; articles sauvegardés : { lien: article } (gardés même s'ils sortent des flux)
 var listes = store.get("listes", {});
+var notes = store.get("notes", {});            // { lien: texte }
+var alertes = store.get("alertes", []);        // mots-clés suivis
+var alertesVues = store.get("alertesVues", 0); // date de la dernière visite des alertes
+var periode = "jour";
+var partage = null;                            // liste reçue par lien
 var sauves = store.get("sauves", {});
 if (!listes[PLUS_TARD]) listes[PLUS_TARD] = [];
 
@@ -108,8 +123,9 @@ function enregistrer() {
   // ne garder que les articles encore dans au moins une liste
   var garder = {};
   Object.keys(listes).forEach(function (n) { listes[n].forEach(function (l) { garder[l] = true; }); });
+  Object.keys(notes).forEach(function (l) { if (notes[l]) garder[l] = true; else delete notes[l]; });
   Object.keys(sauves).forEach(function (l) { if (!garder[l]) delete sauves[l]; });
-  store.set("listes", listes); store.set("sauves", sauves);
+  store.set("listes", listes); store.set("sauves", sauves); store.set("notes", notes);
 }
 function dansListe(nom, a) { return listes[nom].indexOf(a.l) >= 0; }
 function basculer(nom, a) {
@@ -142,7 +158,11 @@ function sourcesDuGroupe() {
 }
 
 function entetes() {
-  var vues = [puce("Fil", !etat.vue, function () { etat.vue = ""; maj(); })];
+  var vues = [puce("Fil", !etat.vue, function () { etat.vue = ""; maj(); }),
+              puce("Tendances", etat.vue === "#tendances", function () { etat.vue = "#tendances"; maj(); })];
+  var nbAlertes = resultatsAlertes().filter(function (a) { return a.d > alertesVues; }).length;
+  vues.push(puce("Alertes" + (nbAlertes ? " · " + nbAlertes + " nouv." : ""), etat.vue === "#alertes", function () { etat.vue = "#alertes"; maj(); }));
+  if (partage) vues.unshift(puce("Reçu : " + partage.nom, etat.vue === "#partage", function () { etat.vue = "#partage"; maj(); }));
   Object.keys(listes).forEach(function (n) {
     vues.push(puce(n + " (" + listes[n].length + ")", etat.vue === n, function () { etat.vue = n; maj(); }));
   });
@@ -188,6 +208,14 @@ function panneauListes(a, art, zone) {
   var b = el("button", "action", "+ Nouvelle liste");
   b.onclick = function () { var n = nouvelleListe(); if (n) { basculer(n, a); entetes(); zone.innerHTML = ""; panneauListes(a, art, zone); majActions(a, art); } };
   p.appendChild(b);
+  var ta = el("textarea"); ta.placeholder = "Ma note sur cet article (visible seulement sur cet appareil)"; ta.value = notes[a.l] || "";
+  ta.onchange = function () {
+    notes[a.l] = ta.value.trim(); if (notes[a.l]) sauves[a.l] = a; enregistrer();
+    var ancienne = art.querySelector(".note"); if (ancienne) ancienne.remove();
+    if (notes[a.l]) art.querySelector(".corps").appendChild(el("div", "note", notes[a.l]));
+    majActions(a, art);
+  };
+  p.appendChild(ta);
   zone.appendChild(p);
 }
 
@@ -198,8 +226,8 @@ function majActions(a, art) {
   t.classList.toggle("on", on);
   var autres = Object.keys(listes).filter(function (n) { return n !== PLUS_TARD && dansListe(n, a); });
   var b = art.querySelector(".enliste");
-  b.textContent = autres.length ? "✓ " + autres.join(", ") : "＋ Liste";
-  b.classList.toggle("on", autres.length > 0);
+  b.textContent = (autres.length ? "✓ " + autres.join(", ") : "＋ Liste / note") + (notes[a.l] ? " ✎" : "");
+  b.classList.toggle("on", autres.length > 0 || !!notes[a.l]);
 }
 
 function carte(a, une) {
@@ -217,6 +245,7 @@ function carte(a, une) {
   corps.appendChild(meta);
   corps.appendChild(el("h2", null, a.t));
   if (a.r) corps.appendChild(el("p", null, a.r));
+  if (notes[a.l]) corps.appendChild(el("div", "note", notes[a.l]));
   if (a.i) {
     var img = el("img", "vignette"); img.src = a.i; img.alt = ""; img.loading = "lazy";
     img.referrerPolicy = "no-referrer"; img.onerror = function () { img.remove(); art.classList.remove("une"); };
@@ -244,12 +273,113 @@ function carte(a, une) {
   return art;
 }
 
+function resultatsAlertes() {
+  if (!alertes.length) return [];
+  var mots = alertes.map(norm);
+  return DATA.articles.filter(function (a) {
+    var txt = " " + norm(a.t + " " + a.r) + " ";
+    return mots.some(function (m) { return txt.indexOf(m) >= 0; });
+  });
+}
+
+function vueAlertes(main) {
+  main.appendChild(el("p", "discret", "Les articles qui contiennent un de tes mots-clés apparaissent ici. Les mots-clés restent sur cet appareil."));
+  var mots = el("div", "mots");
+  alertes.forEach(function (m) {
+    mots.appendChild(puce(m + " ✕", true, function () { alertes = alertes.filter(function (x) { return x !== m; }); store.set("alertes", alertes); maj(); }));
+  });
+  mots.appendChild(puce("+ Ajouter un mot-clé", false, function () {
+    var m = (prompt("Mot-clé à suivre (ex. : nucléaire, Bruxelles, Gaza)") || "").trim();
+    if (m && alertes.indexOf(m) < 0) { alertes.push(m); store.set("alertes", alertes); maj(); }
+  }));
+  main.appendChild(mots);
+  var res = resultatsAlertes(), dernier = alertesVues;
+  res.forEach(function (a) {
+    var c = carte(a, false);
+    if (a.d > dernier) c.querySelector(".meta").appendChild(el("span", "nouveau", "nouveau"));
+    main.appendChild(c);
+  });
+  if (alertes.length && !res.length) main.appendChild(el("p", "discret", "Aucun article pour ces mots-clés en ce moment."));
+  alertesVues = Math.floor(Date.now() / 1000); store.set("alertesVues", alertesVues);
+}
+
+function vueTendances(main) {
+  var pj = puce("Aujourd'hui", periode === "jour", function () { periode = "jour"; liste(); });
+  var ps = puce("7 derniers jours", periode === "semaine", function () { periode = "semaine"; liste(); });
+  var r = el("div", "puces"); r.appendChild(pj); r.appendChild(ps); main.appendChild(r);
+  var sujets = (periode === "jour" ? DATA.tendances : DATA.semaine) || [];
+  main.appendChild(el("p", "discret", periode === "jour"
+    ? "Les sujets couverts par plusieurs médias depuis hier, du plus repris au moins repris."
+    : "Le résumé de la semaine : les sujets les plus repris sur " + (DATA.historique_jours || 0) + " jours d'historique."));
+  sujets.forEach(function (c) {
+    var bloc = el("section", "tendance");
+    var img = c.articles.filter(function (a) { return a.i; })[0];
+    if (img) { var im = el("img", "vignette"); im.src = img.i; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.onerror = function () { im.remove(); }; bloc.appendChild(im); }
+    bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
+    bloc.appendChild(el("h2", null, c.label.join(" · ")));
+    var ul = el("ul");
+    c.articles.forEach(function (a) {
+      var li = el("li"), m = el("span", "meta");
+      var p = el("span", "pastille"); p.style.background = COULEURS[a.s] || "var(--discret)";
+      m.appendChild(p); m.appendChild(el("span", "source", a.s));
+      if (a.a && a.a !== "free") m.appendChild(el("span", "badge", a.a === "paying" ? "payant" : "compte"));
+      var l = el("a", null, a.t); l.href = a.l; l.target = "_blank"; l.rel = "noopener noreferrer";
+      li.appendChild(m); li.appendChild(l); ul.appendChild(li);
+    });
+    bloc.appendChild(ul);
+    main.appendChild(bloc);
+  });
+  if (!sujets.length) main.appendChild(el("p", "discret", "Pas encore de sujet repris par au moins trois médias."));
+}
+
+function lienPartage(nom, items) {
+  var lite = items.slice(0, 30).map(function (a) { return { l: a.l, t: a.t, s: a.s, d: a.d, i: a.i, a: a.a }; });
+  var json = JSON.stringify({ n: nom, a: lite });
+  var b64 = btoa(unescape(encodeURIComponent(json))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return location.origin + location.pathname + "#partage=" + b64;
+}
+function lirePartage() {
+  var m = location.hash.match(/^#partage=(.+)$/);
+  if (!m) return;
+  try {
+    var b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+    var d = JSON.parse(decodeURIComponent(escape(atob(b64))));
+    partage = { nom: d.n, articles: d.a }; etat.vue = "#partage";
+  } catch (e) { partage = null; }
+}
+function partager(nom, items) {
+  var url = lienPartage(nom, items);
+  if (navigator.share) { navigator.share({ title: nom, url: url }).catch(function () {}); }
+  else if (navigator.clipboard) { navigator.clipboard.writeText(url).then(function () { alert("Lien copié."); }); }
+  else { prompt("Copie ce lien :", url); }
+}
+
 function liste() {
   var main = document.getElementById("liste"); main.innerHTML = "";
+  if (etat.vue === "#tendances") return vueTendances(main);
+  if (etat.vue === "#alertes") return vueAlertes(main);
+  if (etat.vue === "#partage") {
+    if (!partage) { etat.vue = ""; return maj(); }
+    var e = el("div", "entete-liste"); e.appendChild(el("h2", null, partage.nom));
+    var g = el("button", "action", "Garder dans mes listes");
+    g.onclick = function () {
+      var nom = partage.nom; while (listes[nom]) nom += " (reçu)";
+      listes[nom] = []; partage.articles.forEach(function (a) { listes[nom].push(a.l); sauves[a.l] = a; });
+      enregistrer(); partage = null; history.replaceState(null, "", location.pathname); etat.vue = nom; maj();
+    };
+    e.appendChild(g); main.appendChild(e);
+    main.appendChild(el("p", "discret", "Liste reçue par lien. Elle n'est pas enregistrée tant que tu ne la gardes pas."));
+    partage.articles.forEach(function (a) { main.appendChild(carte(a, false)); });
+    return;
+  }
   if (etat.vue) {
     if (!listes[etat.vue]) { etat.vue = ""; return maj(); }
+    document.getElementById("filtres").hidden = true;
     var ent = el("div", "entete-liste");
     ent.appendChild(el("h2", null, etat.vue));
+    var part = el("button", "action", "Partager");
+    part.onclick = function () { partager(etat.vue, listes[etat.vue].map(function (l) { return sauves[l]; }).filter(Boolean)); };
+    ent.appendChild(part);
     if (etat.vue !== PLUS_TARD) {
       var sup = el("button", "action", "Supprimer la liste");
       sup.onclick = function () {
@@ -324,6 +454,7 @@ if (DATA.errors.length) {
   det.querySelector("summary").textContent = DATA.errors.length + " flux en erreur";
   DATA.errors.forEach(function (e) { det.querySelector("ul").appendChild(el("li", null, e.source + " / " + e.section + " : " + e.message)); });
 }
+lirePartage();
 maj();
 actualiser(false);
 </script>

@@ -124,7 +124,7 @@ def main():
     history = merge_history(load_history(), data["articles"], now)
     data["tendances"] = clusters(history, now - 36 * 3600)[:15]
     data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400)[:15]
-    data["historique_jours"] = round((now - min(a["d"] for a in history)) / 86400, 1) if history else 0
+    data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
