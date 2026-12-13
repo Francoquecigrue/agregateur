@@ -28,15 +28,19 @@ def key(text):
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
+def _get(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; AgregateurPerso/0.1)"})
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return r.read()
+
+
 def _download(src, dst):
     target = MODELS_DIR / f"{src}_{dst}"
     if (target / "ok").exists():
         return target
-    with urllib.request.urlopen(INDEX_URL, timeout=TIMEOUT) as r:
-        index = json.loads(r.read())
+    index = json.loads(_get(INDEX_URL))
     pkg = next(p for p in index if p["from_code"] == src and p["to_code"] == dst)
-    with urllib.request.urlopen(pkg["links"][0], timeout=TIMEOUT) as r:
-        data = r.read()
+    data = _get(pkg["links"][0])
     target.mkdir(parents=True, exist_ok=True)
     zipfile.ZipFile(io.BytesIO(data)).extractall(target)
     (target / "ok").write_text(pkg.get("package_version", ""))

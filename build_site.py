@@ -133,7 +133,9 @@ def main():
         n = translate_articles(data["articles"], LANGUAGES, cache)
         print(f"Traduction : {n} articles, {len(cache) - before} nouveaux textes traduits")
     except Exception as exc:  # une panne de traduction ne doit pas bloquer le site
+        import traceback
         print(f"Traduction impossible : {exc!r}")
+        traceback.print_exc()
     used = {tkey(t) for a in data["articles"] if a.get("tr") for t in (a["to"], short_summary(a.get("ro") or "")) if t}
     cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
     cache = dict(list(cache.items())[-CACHE_MAX:])
