@@ -42,7 +42,13 @@ Puis ouvre http://127.0.0.1:5000. La première collecte prend quelques secondes 
 
 Les articles de plus de 30 jours sont effacés automatiquement. Pour repartir de zéro, supprime `articles.db`.
 
-## Version en ligne (téléphone)
+## Version en ligne sur GitHub Pages (actuelle)
+
+Le workflow `.github/workflows/pages.yml` régénère la page toutes les 30 minutes et la publie sur https://francoquecigrue.github.io/agregateur/ . Le dépôt et le site sont publics : n'importe qui ayant l'adresse peut voir la liste des titres. La page est exclue des moteurs de recherche (`noindex`). Les articles lus et les filtres restent mémorisés sur le téléphone uniquement.
+
+GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans commit : il suffit alors de cliquer *Enable workflow* dans l'onglet Actions.
+
+## Version en ligne privée (Cloudflare, plus tard)
 
 `build_site.py` génère une page autonome dans `public/`, optimisée pour mobile. Le workflow `.github/workflows/publier.yml` la régénère toutes les 30 minutes sur GitHub et la publie sur Cloudflare Pages. Les filtres et les articles lus sont mémorisés sur le téléphone. Ajoute la page à l'écran d'accueil pour l'ouvrir comme une app.
 
