@@ -1,0 +1,25 @@
+"""Flux candidats à tester avant de les ajouter à feeds.py : python check_feeds.py --candidats"""
+
+CANDIDATES = [
+    ("BBC", "World", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    ("BBC Afrique", "À la une", "https://www.bbc.com/afrique/index.xml"),
+    ("CNN", "World", "http://rss.cnn.com/rss/edition_world.rss"),
+    ("CNN", "World", "https://edition.cnn.com/services/rss/"),
+    ("Al Jazeera", "All", "https://www.aljazeera.com/xml/rss/all.xml"),
+    ("The Guardian", "World", "https://www.theguardian.com/world/rss"),
+    ("DW", "Français", "https://rss.dw.com/rdf/rss-fr-all"),
+    ("DW", "World", "https://rss.dw.com/xml/rss-en-world"),
+    ("France 24", "À la une", "https://www.france24.com/fr/rss"),
+    ("RFI", "À la une", "https://www.rfi.fr/fr/rss"),
+    ("Euronews", "À la une", "https://fr.euronews.com/rss"),
+    ("Politico Europe", "Europe", "https://www.politico.eu/feed/"),
+    ("New York Times", "World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml"),
+    ("AP", "Top", "https://apnews.com/index.rss"),
+    ("Reuters", "World", "https://www.reuters.com/world/rss"),
+    ("Belga", "News", "https://www.belganewsagency.eu/feed"),
+    ("ANSA", "English", "https://www.ansa.it/english/news/english_nr_rss.xml"),
+    ("AFP", "Fact check", "https://factuel.afp.com/rss.xml"),
+    ("Le Monde diplomatique", "À la une", "https://www.monde-diplomatique.fr/rss/"),
+    ("Courrier international", "À la une", "https://www.courrierinternational.com/feed/all/rss.xml"),
+    ("The Conversation FR", "À la une", "https://theconversation.com/fr/articles.atom"),
+]
