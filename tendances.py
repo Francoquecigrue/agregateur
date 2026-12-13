@@ -26,6 +26,8 @@ selon face fin cas fois ainsi alors toujours deja direct live video photos entre
 quoi veut faut dit dire va vont pourrait sera seront etait sont avoir etre fait faits mois
 semaine hier aujourd aujourdhui demain lundi mardi mercredi jeudi vendredi samedi dimanche
 janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre
+voor niet naar over door maar ook zijn heeft hebben wordt worden werd deze dit die dat wat
+waar hoe wie meer veel geen want toch weer zich haar hun onze jaar jaren eerste nieuwe
 """.split())
 
 

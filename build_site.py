@@ -17,7 +17,7 @@ from pathlib import Path
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
-from feeds import ALWAYS_PAYING, FEEDS, GROUPS
+from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES
 from tendances import clusters
 
 OUT = Path(__file__).with_name("public")
@@ -31,21 +31,21 @@ PER_FEED = 40  # pour qu'un média très prolifique n'écrase pas les autres
 # Thèmes communs aux trois médias, déduits de la rubrique du flux puis des catégories de l'article.
 THEMES = [
     ("France", ("france", "politique française", "assemblée", "élysée", "société française")),
-    ("Belgique", ("belgique", "politique belge", "régions", "regions", "bruxelles",
+    ("Belgique", ("belgique", "politique belge", "binnenland", "belgië", "vlaanderen", "brussel", "régions", "regions", "bruxelles",
                   "wallonie", "flandre", "judiciaire", "mobilit", "enseignement", "brabant", "liège",
                   "hainaut", "namur")),
-    ("Monde", ("monde", "international", "europe", "union europ", "ukraine", "moyen-orient", "amérique",
+    ("Monde", ("monde", "international", "buitenland", "wereld", "europa", "europe", "union europ", "ukraine", "moyen-orient", "amérique",
                "asie", "afrique", "océanie", "présidentielle", "midterms")),
-    ("Économie", ("économie", "economie", "entreprise", "conjoncture", "finances", "placements",
+    ("Économie", ("économie", "economie", "financ", "entreprise", "conjoncture", "finances", "placements",
                   "immobilier", "consommation", "emploi", "énergie", "digital")),
-    ("Culture", ("culture", "cinéma", "musique", "livres", "arts", "scènes", "télé", "séries", "films",
+    ("Culture", ("culture", "cultuur", "cinéma", "musique", "livres", "arts", "scènes", "télé", "séries", "films",
                  "médias", "classique", "la premiere")),
     ("Sport", ("sport", "football", "tennis", "cyclisme", "golf", "hockey", "moteurs")),
-    ("Planète & sciences", ("planète", "environnement", "santé", "sciences", "climat", "meteo", "météo")),
+    ("Planète & sciences", ("planète", "environnement", "santé", "sciences", "wetenschap", "klimaat", "gezondheid", "climat", "meteo", "météo")),
     ("Société", ("société", "societe", "lifestyle", "magazine")),
-    ("Opinions", ("opinion", "edito", "débat", "chronique", "entretien")),
+    ("Opinions", ("opinion", "opinie", "edito", "débat", "chronique", "entretien")),
 ]
-GENERIC_SECTIONS = {"général", "info", "dernière minute", "à la une"}
+GENERIC_SECTIONS = {"général", "info", "dernière minute", "à la une", "nieuws"}
 
 
 BELGIAN = {"La Libre", "Le Soir", "RTBF"}
@@ -96,7 +96,8 @@ def collect():
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors,
             "sources": list(dict.fromkeys(f[0] for f in FEEDS)), "themes": themes,
-            "groups": [{"name": n, "sources": m} for n, m in GROUPS]}
+            "groups": [{"name": n, "sources": m} for n, m in GROUPS],
+            "langues": LANGUAGES}
 
 
 def load_history():

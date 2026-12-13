@@ -41,7 +41,7 @@
     .source { font-weight:600; color:var(--texte); }
     .badge { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; color:var(--badge); background:var(--badge-fond); }
     details { font-size:.8rem; color:var(--discret); margin:.6rem 0 0; }
-    .actions { display:flex; gap:.5rem; margin-top:.55rem; }
+    .actions { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.55rem; }
     .action { font:inherit; font-size:.78rem; padding:.25rem .65rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:var(--discret); }
     .action.on { color:var(--texte); border-color:var(--texte); }
     .panneau { margin-top:.5rem; padding:.6rem .7rem; border:1px solid var(--ligne); border-radius:10px; font-size:.88rem; display:grid; gap:.4rem; }
@@ -92,10 +92,11 @@ var DATA = /*DATA*/null;
 var PLUS_TARD = "À lire plus tard";
 var COULEURS = { "La Libre": "#2563eb", "Le Soir": "#dc2626", "RTBF": "#0d9488", "Le Monde": "#475569",
                  "Libération": "#e11d48", "Le Figaro": "#1d4ed8", "Mediapart": "#ea580c",
-                 "Alter Échos": "#7c3aed", "Daardaar": "#ca8a04", "Kairos": "#57534e", "Wilfried": "#be185d",
+                 "Alter Échos": "#7c3aed", "Daardaar": "#ca8a04", "Wilfried": "#be185d",
                  "Reporterre": "#16a34a", "Basta!": "#c2410c", "Disclose": "#0f172a", "StreetPress": "#db2777",
                  "Politis": "#b91c1c", "Alternatives Économiques": "#0369a1", "Arrêt sur images": "#9333ea",
-                 "Les Jours": "#0891b2", "Blast": "#facc15" };
+                 "Les Jours": "#0891b2", "Blast": "#facc15",
+                 "VRT NWS": "#0e7490", "De Standaard": "#111827", "De Morgen": "#dc2626", "HLN": "#e11d48", "Knack": "#b91c1c" };
 var store = {
   get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -267,7 +268,15 @@ function carte(a, une) {
   };
   var b = el("button", "action enliste");
   b.onclick = function () { panneauListes(a, art, zone); };
-  actions.appendChild(t); actions.appendChild(b);
+  var sh = el("button", "action", "↗ Partager");
+  sh.onclick = function () { partagerArticle(a); };
+  actions.appendChild(t); actions.appendChild(b); actions.appendChild(sh);
+  if ((DATA.langues || {})[a.s] && DATA.langues[a.s] !== "fr") {
+    var tr = el("a", "action", "Traduire");
+    tr.href = "https://translate.google.com/translate?sl=" + DATA.langues[a.s] + "&tl=fr&u=" + encodeURIComponent(a.l);
+    tr.target = "_blank"; tr.rel = "noopener noreferrer"; tr.style.textDecoration = "none";
+    actions.appendChild(tr);
+  }
   art.appendChild(actions); art.appendChild(zone);
   majActions(a, art);
   return art;
@@ -346,6 +355,11 @@ function lirePartage() {
     var d = JSON.parse(decodeURIComponent(escape(atob(b64))));
     partage = { nom: d.n, articles: d.a }; etat.vue = "#partage";
   } catch (e) { partage = null; }
+}
+function partagerArticle(a) {
+  if (navigator.share) { navigator.share({ title: a.t, text: a.t + " (" + a.s + ")", url: a.l }).catch(function () {}); }
+  else if (navigator.clipboard) { navigator.clipboard.writeText(a.l).then(function () { alert("Lien de l'article copié."); }); }
+  else { prompt("Copie ce lien :", a.l); }
 }
 function partager(nom, items) {
   var url = lienPartage(nom, items);

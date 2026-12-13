@@ -50,10 +50,16 @@ FEEDS = [
     # Mediapart (entièrement réservé aux abonnés)
     ("Mediapart", "À la une", "https://www.mediapart.fr/articles/feed"),
 
+    # Presse flamande (en néerlandais : bouton « Traduire »)
+    ("VRT NWS", "Nieuws", "https://www.vrt.be/vrtnws/nl.rss.articles.xml"),
+    ("De Standaard", "Nieuws", "https://www.standaard.be/rss"),
+    ("De Morgen", "Nieuws", "https://www.demorgen.be/rss.xml"),
+    ("HLN", "Nieuws", "https://www.hln.be/home/rss.xml"),
+    ("Knack", "Nieuws", "https://www.knack.be/feed/"),
+
     # Indépendants belges
     ("Alter Échos", "Société", "https://www.alterechos.be/feed/"),
     ("Daardaar", "Belgique", "https://daardaar.be/feed/"),
-    ("Kairos", "Opinions", "https://www.kairospresse.be/feed/"),
     ("Wilfried", "Belgique", "https://wilfriedmag.be/feed/"),
 
     # Indépendants français
@@ -72,10 +78,14 @@ FEEDS = [
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
     ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
-    ("Indépendants belges", ["Alter Échos", "Daardaar", "Kairos", "Wilfried"]),
+    ("Presse flamande", ["VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack"]),
+    ("Indépendants belges", ["Alter Échos", "Daardaar", "Wilfried"]),
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
                                "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast"]),
 ]
 
 # Médias dont tous les articles sont payants, même si le flux ne le dit pas.
 ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
+
+# Langue des médias qui ne publient pas en français (bouton « Traduire »).
+LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack")}
