@@ -103,7 +103,7 @@ def image_url(entry):
 
 
 def published_ts(entry):
-    parsed = entry.get("published_parsed") or entry.get("updated_parsed")
+    parsed = entry.get("published_parsed") or entry.get("updated_parsed") or entry.get("created_parsed")
     return timegm(parsed) if parsed else None
 
 

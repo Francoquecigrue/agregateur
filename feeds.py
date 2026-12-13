@@ -49,14 +49,33 @@ FEEDS = [
 
     # Mediapart (entièrement réservé aux abonnés)
     ("Mediapart", "À la une", "https://www.mediapart.fr/articles/feed"),
+
+    # Indépendants belges
+    ("Alter Échos", "Société", "https://www.alterechos.be/feed/"),
+    ("Daardaar", "Belgique", "https://daardaar.be/feed/"),
+    ("Kairos", "Opinions", "https://www.kairospresse.be/feed/"),
+    ("Wilfried", "Belgique", "https://wilfriedmag.be/feed/"),
+
+    # Indépendants français
+    ("Reporterre", "Planète", "https://reporterre.net/spip.php?page=backend-simple"),
+    ("Basta!", "Société", "https://basta.media/spip.php?page=backend"),
+    ("Disclose", "Enquête", "https://disclose.ngo/feed/"),
+    ("StreetPress", "Société", "https://www.streetpress.com/rss.xml"),
+    ("Politis", "À la une", "https://www.politis.fr/flux-rss/"),
+    ("Alternatives Économiques", "Économie", "https://www.alternatives-economiques.fr/rss.xml"),
+    ("Arrêt sur images", "Médias", "https://api.arretsurimages.net/api/public/rss/all-content"),
+    ("Les Jours", "À la une", "https://lesjours.fr/rss.xml"),
+    ("Blast", "À la une", "https://api.blast-info.fr/rss.xml"),
 ]
 
 # Groupes de médias proposés comme filtres (un média peut être dans plusieurs groupes).
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
     ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
-    ("Indépendants français", ["Mediapart"]),
+    ("Indépendants belges", ["Alter Échos", "Daardaar", "Kairos", "Wilfried"]),
+    ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
+                               "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast"]),
 ]
 
 # Médias dont tous les articles sont payants, même si le flux ne le dit pas.
-ALWAYS_PAYING = {"Mediapart"}
+ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}

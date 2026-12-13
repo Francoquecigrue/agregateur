@@ -16,7 +16,7 @@ from calendar import timegm
 
 import feedparser
 
-from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url
+from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
 from feeds import FEEDS
 
 STANDARD_KEYS = {
@@ -40,12 +40,14 @@ def check(source, section, url):
         print(f"  ERREUR : {reason}")
         return False
 
-    dates = [timegm(e.published_parsed) for e in d.entries if e.get("published_parsed")]
+    dates = [published_ts(e) for e in d.entries if published_ts(e)]
     newest = datetime.fromtimestamp(max(dates), timezone.utc).astimezone() if dates else None
     access = Counter(access_level(e) for e in d.entries)
     extra = Counter(k for e in d.entries for k in e.keys() if k not in STANDARD_KEYS)
     tags = Counter(t.get("term") for e in d.entries for t in (e.get("tags") or []))
 
+    if not dates:
+        print("  ATTENTION : aucune date de publication dans ce flux")
     print(f"  OK : {len(d.entries)} articles"
           + (f", le plus récent le {newest:%d/%m à %H:%M}" if newest else ""))
     print(f"  Accès : {access.get('free', 0)} gratuits, {access.get('member', 0)} compte requis, "

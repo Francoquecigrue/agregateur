@@ -48,6 +48,9 @@
     .panneau label { display:flex; gap:.5rem; align-items:center; }
     .entete-liste { display:flex; justify-content:space-between; align-items:center; margin-top:1rem; }
     .entete-liste h2 { font-size:1.1rem; margin:0; }
+    .recherche { display:flex; gap:.5rem; margin-top:.6rem; }
+    .recherche input { flex:1; min-width:0; font:inherit; font-size:.95rem; padding:.45rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
+    .recherche button { font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; white-space:nowrap; }
     .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
 </head>
@@ -55,6 +58,10 @@
 <header>
   <div class="ligne1"><h1>Actualités</h1><span class="discret" id="maj"></span></div>
   <div class="discret" id="aujourdhui"></div>
+  <div class="recherche">
+    <input id="q" type="search" placeholder="Rechercher dans les titres et résumés" autocomplete="off" enterkeyhint="search">
+    <button id="actualiser" type="button">↻ Actualiser</button>
+  </div>
   <div class="puces" id="vues"></div>
   <div id="filtres">
     <div class="puces" id="groupes"></div>
@@ -74,7 +81,11 @@
 var DATA = /*DATA*/null;
 var PLUS_TARD = "À lire plus tard";
 var COULEURS = { "La Libre": "#2563eb", "Le Soir": "#dc2626", "RTBF": "#0d9488", "Le Monde": "#475569",
-                 "Libération": "#e11d48", "Le Figaro": "#1d4ed8", "Mediapart": "#ea580c" };
+                 "Libération": "#e11d48", "Le Figaro": "#1d4ed8", "Mediapart": "#ea580c",
+                 "Alter Échos": "#7c3aed", "Daardaar": "#ca8a04", "Kairos": "#57534e", "Wilfried": "#be185d",
+                 "Reporterre": "#16a34a", "Basta!": "#c2410c", "Disclose": "#0f172a", "StreetPress": "#db2777",
+                 "Politis": "#b91c1c", "Alternatives Économiques": "#0369a1", "Arrêt sur images": "#9333ea",
+                 "Les Jours": "#0891b2", "Blast": "#facc15" };
 var store = {
   get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -82,6 +93,8 @@ var store = {
 var etat = Object.assign({ vue: "", groupe: "", source: "", theme: "", gratuit: false, nonlus: false, liste: false },
                          store.get("filtres", {}));
 var lus = store.get("lus", {});
+var recherche = "";
+function norm(t) { return (t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
 // Listes : { nom: [liens] } ; articles sauvegardés : { lien: article } (gardés même s'ils sortent des flux)
 var listes = store.get("listes", {});
 var sauves = store.get("sauves", {});
@@ -258,28 +271,61 @@ function liste() {
     if (etat.theme && a.th !== etat.theme) return;
     if (etat.gratuit && a.a !== "free") return;
     if (etat.nonlus && lus[a.l]) return;
+    if (recherche && norm(a.t + " " + a.r + " " + a.s).indexOf(recherche) < 0) return;
     var j = jour(a.d);
     if (j !== dernierJour) { main.appendChild(el("div", "jour", j)); dernierJour = j; }
     main.appendChild(carte(a, a.i && (!etat.liste || n === 0)));
     n++;
   });
+  if (recherche) main.insertBefore(el("p", "discret", n + " résultat" + (n > 1 ? "s" : "") + " pour « " + document.getElementById("q").value.trim() + " »"), main.firstChild);
   if (!n) main.appendChild(el("p", "discret", "Aucun article."));
 }
 
 function maj() { store.set("filtres", etat); entetes(); liste(); }
+
+var minuteur;
+document.getElementById("q").oninput = function (ev) {
+  clearTimeout(minuteur);
+  minuteur = setTimeout(function () { recherche = norm(ev.target.value.trim()); if (recherche) etat.vue = ""; maj(); }, 200);
+};
+
+function afficherMaj(nouveaux) {
+  var txt = "Collecte de " + fmt(DATA.generated);
+  if (nouveaux != null) txt += nouveaux ? " · " + nouveaux + " nouveau" + (nouveaux > 1 ? "x" : "") : " · rien de neuf";
+  document.getElementById("maj").textContent = txt;
+}
+function actualiser(manuel) {
+  var b = document.getElementById("actualiser");
+  if (manuel) { b.disabled = true; b.textContent = "↻ …"; }
+  fetch("data.json?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) {
+      var connus = {}; DATA.articles.forEach(function (a) { connus[a.l] = true; });
+      var nouveaux = d.articles.filter(function (a) { return !connus[a.l]; }).length;
+      var change = d.generated !== DATA.generated;
+      DATA = d; afficherMaj(manuel ? nouveaux : null);
+      if (change) maj();
+    })
+    .catch(function () { if (manuel) document.getElementById("maj").textContent = "Pas de connexion"; })
+    .then(function () { b.disabled = false; b.textContent = "↻ Actualiser"; });
+}
+document.getElementById("actualiser").onclick = function () { actualiser(true); };
+// au retour sur l'app (onglet ou écran d'accueil), récupérer la dernière collecte
+document.addEventListener("visibilitychange", function () { if (!document.hidden) actualiser(false); });
 
 document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; maj(); };
 document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };
 document.getElementById("nonlus").onclick = function () { etat.nonlus = !etat.nonlus; maj(); };
 var t = new Date().toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });
 document.getElementById("aujourdhui").textContent = t.charAt(0).toUpperCase() + t.slice(1);
-document.getElementById("maj").textContent = "Mis à jour à " + fmt(DATA.generated);
+afficherMaj(null);
 if (DATA.errors.length) {
   var det = document.getElementById("erreurs"); det.hidden = false;
   det.querySelector("summary").textContent = DATA.errors.length + " flux en erreur";
   DATA.errors.forEach(function (e) { det.querySelector("ul").appendChild(el("li", null, e.source + " / " + e.section + " : " + e.message)); });
 }
 maj();
+actualiser(false);
 </script>
 </body>
 </html>

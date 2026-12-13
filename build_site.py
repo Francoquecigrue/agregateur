@@ -100,6 +100,7 @@ def main():
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)
     (OUT / "index.html").write_text(page, encoding="utf-8")
+    (OUT / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     (OUT / "manifest.webmanifest").write_text(json.dumps({
         "name": "Actualités", "short_name": "Actualités", "start_url": "./",
         "display": "standalone", "background_color": "#fafaf9", "theme_color": "#fafaf9",
