@@ -31,7 +31,7 @@ def check(source, section, url):
     print(f"\n{source} — {section}\n  {url}")
     d = feedparser.parse(url, agent=USER_AGENT)
     status = getattr(d, "status", None)
-    if status and status >= 400 or not d.entries:
+    if (status and status >= 400) or not d.entries:
         reason = f"HTTP {status}" if status else (d.get("bozo_exception") or "aucun article")
         print(f"  ERREUR : {reason}")
         return False
@@ -70,11 +70,17 @@ def check(source, section, url):
 
 def main():
     socket.setdefaulttimeout(TIMEOUT)
-    wanted = sys.argv[1].lower() if len(sys.argv) > 1 else None
-    feeds = [f for f in FEEDS if not wanted or f[0].lower() == wanted]
+    args = sys.argv[1:]
+    source = FEEDS
+    if "--candidats" in args:
+        from candidats import CANDIDATES
+        source = CANDIDATES
+        args.remove("--candidats")
+    wanted = args[0].lower() if args else None
+    feeds = [f for f in source if not wanted or f[0].lower() == wanted]
     if not feeds:
-        sys.exit(f"Aucun flux pour « {sys.argv[1]} ». Médias connus : "
-                 + ", ".join(sorted({f[0] for f in FEEDS})))
+        sys.exit(f"Aucun flux pour « {args[0]} ». Médias connus : "
+                 + ", ".join(sorted({f[0] for f in source})))
     results = [check(*f) for f in feeds]
     print(f"\n{sum(results)}/{len(results)} flux fonctionnent.")
 
