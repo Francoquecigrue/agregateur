@@ -111,5 +111,4 @@ ALWAYS_PAYING = {"Mediapart", "Arrêt sur images", "Les Jours", "Wilfried"}
 
 # Langue des médias qui ne publient pas en français (bouton « Traduire »).
 LANGUAGES = {s: "nl" for s in ("VRT NWS", "De Standaard", "De Morgen", "HLN", "Knack", "Apache")}
-LANGUAGES.update({s: "en" for s in ("BBC", "Al Jazeera", "The Guardian", "DW", "New York Times",
-                                    "Politico Europe", "ANSA")})
+# Les médias en anglais restent en version originale (choix d'Arnaud).

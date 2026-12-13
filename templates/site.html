@@ -33,6 +33,7 @@
     .puces { display:flex; gap:.4rem; overflow-x:auto; margin-top:.6rem; padding-bottom:.1rem; scrollbar-width:none; }
     .puces::-webkit-scrollbar { display:none; }
     .puce { flex:none; font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
+    .puce.exclu { text-decoration:line-through; color:var(--discret); border-style:dashed; }
     .puce[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
     .jour { font-size:.75rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--discret); margin:1.4rem 0 .2rem; }
     article { padding:.9rem 0; border-bottom:1px solid var(--ligne); }
@@ -88,6 +89,7 @@
   <div class="puces" id="vues"></div>
   <div class="puces" id="actifs"></div>
   <div id="filtres" hidden>
+    <div class="discret" style="margin-top:.3rem">Thèmes : un appui pour afficher, un deuxième pour exclure, un troisième pour annuler.</div>
     <div class="puces" id="groupes"></div>
     <div class="puces" id="sources"></div>
     <div class="puces" id="themes"></div>
@@ -120,8 +122,9 @@ var store = {
   get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 };
-var etat = Object.assign({ vue: "", groupe: "", source: "", theme: "", gratuit: false, nonlus: false, liste: false },
+var etat = Object.assign({ vue: "", groupe: "", source: "", avec: [], sans: [], gratuit: false, nonlus: false, liste: false },
                          store.get("filtres", {}));
+if (etat.theme) { etat.avec = [etat.theme]; delete etat.theme; }  // ancien réglage (un seul thème)
 var lus = store.get("lus", {});
 var recherche = "";
 var filtresOuverts = false;
@@ -198,13 +201,14 @@ function entetes() {
   if (!etat.vue && !ouvert) {
     if (etat.groupe) retirer(etat.groupe, function () { etat.groupe = ""; etat.source = ""; maj(); });
     if (etat.source) retirer(etat.source, function () { etat.source = ""; maj(); });
-    if (etat.theme) retirer(etat.theme, function () { etat.theme = ""; maj(); });
+    etat.avec.forEach(function (t) { retirer(t, function () { etat.avec = etat.avec.filter(function (x) { return x !== t; }); maj(); }); });
+    etat.sans.forEach(function (t) { retirer("sans " + t, function () { etat.sans = etat.sans.filter(function (x) { return x !== t; }); maj(); }); });
     if (etat.gratuit) retirer("Gratuit", function () { etat.gratuit = false; maj(); });
     if (etat.nonlus) retirer("Non lus", function () { etat.nonlus = false; maj(); });
     if (etat.liste) retirer("Vue liste", function () { etat.liste = false; maj(); });
   }
   rangee("actifs", actifs);
-  var n = [etat.groupe, etat.source, etat.theme, etat.gratuit, etat.nonlus, etat.liste].filter(Boolean).length;
+  var n = [etat.groupe, etat.source, etat.gratuit, etat.nonlus, etat.liste].filter(Boolean).length + etat.avec.length + etat.sans.length;
   bf.textContent = n ? "Filtres · " + n : "Filtres";
 
   var groupes = [puce("Tous les médias", !etat.groupe, function () { etat.groupe = ""; etat.source = ""; maj(); })];
@@ -218,9 +222,22 @@ function entetes() {
   rangee("sources", [puce(etat.groupe ? "Tout le groupe" : "Tous", !etat.source, function () { etat.source = ""; maj(); })]
     .concat(srcs.map(function (s) { return puce(s, etat.source === s, function () { etat.source = s; maj(); }); })));
 
-  if (etat.theme && (DATA.themes || []).indexOf(etat.theme) < 0) etat.theme = "";
-  rangee("themes", [puce("Tous les thèmes", !etat.theme, function () { etat.theme = ""; maj(); })]
-    .concat((DATA.themes || []).map(function (t) { return puce(t, etat.theme === t, function () { etat.theme = t; maj(); }); })));
+  // un appui : afficher ce thème (plusieurs possibles) ; deuxième appui : l'exclure ; troisième : neutre
+  var themes = DATA.themes || [];
+  etat.avec = etat.avec.filter(function (t) { return themes.indexOf(t) >= 0; });
+  etat.sans = etat.sans.filter(function (t) { return themes.indexOf(t) >= 0; });
+  rangee("themes", [puce("Tous les thèmes", !etat.avec.length && !etat.sans.length, function () { etat.avec = []; etat.sans = []; maj(); })]
+    .concat(themes.map(function (t) {
+      var inclus = etat.avec.indexOf(t) >= 0, exclu = etat.sans.indexOf(t) >= 0;
+      var b = puce(exclu ? "✕ " + t : t, inclus, function () {
+        if (inclus) { etat.avec = etat.avec.filter(function (x) { return x !== t; }); etat.sans.push(t); }
+        else if (exclu) { etat.sans = etat.sans.filter(function (x) { return x !== t; }); }
+        else { etat.avec.push(t); }
+        maj();
+      });
+      if (exclu) b.classList.add("exclu");
+      return b;
+    })));
 
   document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
   document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
@@ -460,7 +477,8 @@ function liste() {
   DATA.articles.forEach(function (a) {
     if (srcs.indexOf(a.s) < 0) return;
     if (etat.source && a.s !== etat.source) return;
-    if (etat.theme && a.th !== etat.theme) return;
+    if (etat.avec.length && etat.avec.indexOf(a.th) < 0) return;
+    if (etat.sans.indexOf(a.th) >= 0) return;
     if (etat.gratuit && a.a !== "free") return;
     if (etat.nonlus && lus[a.l]) return;
     if (recherche && norm(a.t + " " + a.r + " " + a.s + " " + (a.to || "")).indexOf(recherche) < 0) return;
