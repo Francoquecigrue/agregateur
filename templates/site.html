@@ -60,6 +60,7 @@
     .mots { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; }
     .note { margin:.5rem 0 0; padding:.45rem .65rem; border-left:3px solid var(--badge); background:var(--badge-fond); color:var(--texte); font-size:.88rem; border-radius:0 6px 6px 0; white-space:pre-wrap; }
     .panneau textarea { font:inherit; font-size:.88rem; width:100%; min-height:4.5rem; padding:.4rem .5rem; border:1px solid var(--ligne); border-radius:8px; background:transparent; color:inherit; }
+    .traduit { font-size:.7rem; font-style:italic; }
     .nouveau { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; background:var(--actif); color:var(--actif-texte); }
     .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
@@ -243,6 +244,7 @@ function carte(a, une) {
   meta.appendChild(el("span", null, "· " + fmt(a.d)));
   if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
   if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
+  if (a.tr) meta.appendChild(el("span", "traduit", "traduit automatiquement"));
   corps.appendChild(meta);
   corps.appendChild(el("h2", null, a.t));
   if (a.r) corps.appendChild(el("p", null, a.r));
@@ -271,8 +273,18 @@ function carte(a, une) {
   var sh = el("button", "action", "↗ Partager");
   sh.onclick = function () { partagerArticle(a); };
   actions.appendChild(t); actions.appendChild(b); actions.appendChild(sh);
+  if (a.to) {
+    var orig = el("button", "action", "Texte original");
+    orig.onclick = function () {
+      var h = art.querySelector("h2"), p = art.querySelector(".corps p"), montre = orig.dataset.o === "1";
+      h.textContent = montre ? a.t : a.to;
+      if (p) p.textContent = montre ? a.r : (a.ro || "");
+      orig.dataset.o = montre ? "0" : "1"; orig.textContent = montre ? "Texte original" : "Version française";
+    };
+    actions.appendChild(orig);
+  }
   if ((DATA.langues || {})[a.s] && DATA.langues[a.s] !== "fr") {
-    var tr = el("a", "action", "Traduire");
+    var tr = el("a", "action", "Article traduit");
     tr.href = "https://translate.google.com/translate?sl=" + DATA.langues[a.s] + "&tl=fr&u=" + encodeURIComponent(a.l);
     tr.target = "_blank"; tr.rel = "noopener noreferrer"; tr.style.textDecoration = "none";
     actions.appendChild(tr);
@@ -415,7 +427,7 @@ function liste() {
     if (etat.theme && a.th !== etat.theme) return;
     if (etat.gratuit && a.a !== "free") return;
     if (etat.nonlus && lus[a.l]) return;
-    if (recherche && norm(a.t + " " + a.r + " " + a.s).indexOf(recherche) < 0) return;
+    if (recherche && norm(a.t + " " + a.r + " " + a.s + " " + (a.to || "")).indexOf(recherche) < 0) return;
     var j = jour(a.d);
     if (j !== dernierJour) { main.appendChild(el("div", "jour", j)); dernierJour = j; }
     main.appendChild(carte(a, a.i && (!etat.liste || n === 0)));

@@ -18,6 +18,7 @@ import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
 from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES
+from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
 
 OUT = Path(__file__).with_name("public")
@@ -100,21 +101,25 @@ def collect():
             "langues": LANGUAGES}
 
 
-def load_history():
+def load_published(name, default):
+    """Relit un fichier publié par la collecte précédente (historique, traductions)."""
     try:
-        req = urllib.request.Request(SITE_URL + "historique.json", headers={"User-Agent": USER_AGENT})
+        req = urllib.request.Request(SITE_URL + name, headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
             return json.loads(r.read().decode("utf-8"))
     except Exception as exc:
-        print(f"Historique indisponible ({exc}), on repart de zéro")
-        return []
+        print(f"{name} indisponible ({exc}), on repart de zéro")
+        return default
+
+
+CACHE_MAX = 8000
 
 
 def merge_history(history, articles, now):
     """Garde 7 jours d'articles (sans résumé) pour les tendances de la semaine."""
     by_link = {a["l"]: a for a in history if a.get("d", 0) >= now - HISTORY_DAYS * 86400}
     for a in articles:
-        by_link[a["l"]] = {k: a.get(k) for k in ("l", "t", "s", "d", "i", "a", "th")}
+        by_link[a["l"]] = {k: a.get(k) for k in ("l", "t", "s", "d", "i", "a", "th", "to", "tr")}
     return sorted(by_link.values(), key=lambda a: a["d"], reverse=True)
 
 
@@ -122,12 +127,23 @@ def main():
     socket.setdefaulttimeout(TIMEOUT)
     data = collect()
     now = data["generated"]
-    history = merge_history(load_history(), data["articles"], now)
+    cache = load_published("traductions.json", {})
+    before = len(cache)
+    try:
+        n = translate_articles(data["articles"], LANGUAGES, cache)
+        print(f"Traduction : {n} articles, {len(cache) - before} nouveaux textes traduits")
+    except Exception as exc:  # une panne de traduction ne doit pas bloquer le site
+        print(f"Traduction impossible : {exc!r}")
+    used = {tkey(t) for a in data["articles"] if a.get("tr") for t in (a["to"], short_summary(a.get("ro") or "")) if t}
+    cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
+    cache = dict(list(cache.items())[-CACHE_MAX:])
+    history = merge_history(load_published("historique.json", []), data["articles"], now)
     data["tendances"] = clusters(history, now - 36 * 3600)[:15]
     data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400)[:15]
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
+    (OUT / "traductions.json").write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)
     (OUT / "index.html").write_text(page, encoding="utf-8")

@@ -1,2 +1,4 @@
 feedparser>=6.0
 flask>=3.0
+ctranslate2>=4.0
+sentencepiece>=0.2

@@ -1,0 +1,108 @@
+"""Traduction néerlandais → français des titres et résumés, au moment de la collecte.
+
+Moteur : modèles libres Argos Translate (néerlandais → anglais → français), exécutés
+localement sur la machine de GitHub Actions avec CTranslate2. Aucun compte, aucune clé,
+aucun service extérieur. Seuls les titres et résumés des flux sont traduits.
+
+Les traductions déjà faites sont gardées dans un cache (traductions.json, publié avec le
+site et relu à la collecte suivante) pour ne jamais retraduire le même texte.
+"""
+
+import hashlib
+import io
+import json
+import re
+import urllib.request
+import zipfile
+from pathlib import Path
+
+MODELS_DIR = Path(__file__).with_name(".modeles")
+INDEX_URL = "https://raw.githubusercontent.com/argosopentech/argospm-index/main/index.json"
+SUMMARY_LIMIT = 320   # on ne traduit que le début des résumés
+TIMEOUT = 120
+
+_translators = {}
+
+
+def key(text):
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+
+
+def _download(src, dst):
+    target = MODELS_DIR / f"{src}_{dst}"
+    if (target / "ok").exists():
+        return target
+    with urllib.request.urlopen(INDEX_URL, timeout=TIMEOUT) as r:
+        index = json.loads(r.read())
+    pkg = next(p for p in index if p["from_code"] == src and p["to_code"] == dst)
+    with urllib.request.urlopen(pkg["links"][0], timeout=TIMEOUT) as r:
+        data = r.read()
+    target.mkdir(parents=True, exist_ok=True)
+    zipfile.ZipFile(io.BytesIO(data)).extractall(target)
+    (target / "ok").write_text(pkg.get("package_version", ""))
+    return target
+
+
+def _load(src, dst):
+    if (src, dst) in _translators:
+        return _translators[(src, dst)]
+    import ctranslate2
+    import sentencepiece
+
+    root = _download(src, dst)
+    model_dir = next(p.parent for p in root.rglob("model.bin"))
+    spm = next(root.rglob("sentencepiece.model"))
+    pair = (ctranslate2.Translator(str(model_dir), device="cpu", inter_threads=2),
+            sentencepiece.SentencePieceProcessor(model_file=str(spm)))
+    _translators[(src, dst)] = pair
+    return pair
+
+
+def _run(src, dst, texts):
+    translator, sp = _load(src, dst)
+    tokens = [sp.encode(t, out_type=str) for t in texts]
+    results = translator.translate_batch(tokens, beam_size=2, max_batch_size=32,
+                                         max_decoding_length=256)
+    return [sp.decode(r.hypotheses[0]) for r in results]
+
+
+def _sentences(text):
+    parts = re.split(r"(?<=[.!?])\s+", text.strip())
+    return [p for p in parts if p]
+
+
+def translate_texts(texts, cache):
+    """Traduit une liste de textes néerlandais en français, en utilisant et complétant le cache."""
+    todo = sorted({t for t in texts if t and key(t) not in cache})
+    if todo:
+        # découper en phrases : les modèles traduisent mieux des phrases courtes
+        pieces = sorted({s for t in todo for s in _sentences(t)})
+        english = dict(zip(pieces, _run("nl", "en", pieces)))
+        french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
+        for t in todo:
+            cache[key(t)] = " ".join(french[s] for s in _sentences(t))
+    return [cache.get(key(t), t) if t else t for t in texts]
+
+
+def short_summary(text):
+    if len(text) <= SUMMARY_LIMIT:
+        return text
+    cut = text[:SUMMARY_LIMIT].rsplit(" ", 1)[0]
+    return cut + "…"
+
+
+def translate_articles(articles, languages, cache):
+    """Ajoute la traduction française aux articles des médias non francophones.
+
+    Les champs originaux sont gardés dans « to » (titre) et « ro » (résumé).
+    """
+    targets = [a for a in articles if languages.get(a["s"]) == "nl" and "to" not in a]
+    if not targets:
+        return 0
+    titles = [a["t"] for a in targets]
+    summaries = [short_summary(a.get("r") or "") for a in targets]
+    fr = translate_texts(titles + summaries, cache)
+    for a, t_fr, r_fr in zip(targets, fr[:len(targets)], fr[len(targets):]):
+        a["to"], a["ro"] = a["t"], a.get("r")
+        a["t"], a["r"], a["tr"] = t_fr, r_fr, "nl"
+    return len(targets)
