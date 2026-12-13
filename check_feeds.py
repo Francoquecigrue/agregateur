@@ -16,7 +16,7 @@ from calendar import timegm
 
 import feedparser
 
-from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary
+from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url
 from feeds import FEEDS
 
 STANDARD_KEYS = {
@@ -52,6 +52,9 @@ def check(source, section, url):
     print(f"  Résumé : {lens[len(lens) // 2]} caractères en médiane (max {lens[-1]})")
     print(f"  Texte complet (content:encoded) : {len(full)}/{len(d.entries)} articles"
           + (f", {full_lens[len(full_lens) // 2]} caractères en médiane" if full else ""))
+    imgs = [image_url(e) for e in d.entries]
+    print(f"  Images : {sum(1 for i in imgs if i)}/{len(d.entries)} articles"
+          + (f", ex. {next(i for i in imgs if i)}" if any(imgs) else ""))
     if extra:
         print("  Balises non standard :", ", ".join(f"{k} ({n})" for k, n in extra.most_common()))
     if tags:

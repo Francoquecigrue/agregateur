@@ -79,6 +79,29 @@ def access_level(entry):
     return "free"
 
 
+IMG_RE = re.compile(r"""<img[^>]+src=["']([^"']+)["']""", re.I)
+
+
+def image_url(entry):
+    """Renvoie l'URL de l'image fournie par le flux (on ne copie pas le fichier)."""
+    candidates = []
+    for m in entry.get("media_content", []) or []:
+        if m.get("medium") in (None, "image") and not (m.get("type") or "image").startswith(("video", "audio")):
+            candidates.append(m.get("url"))
+    for m in entry.get("media_thumbnail", []) or []:
+        candidates.append(m.get("url"))
+    for l in entry.get("links", []) or []:
+        if l.get("rel") == "enclosure" and (l.get("type") or "").startswith("image"):
+            candidates.append(l.get("href"))
+    found = IMG_RE.search(entry.get("summary") or "")
+    if found:
+        candidates.append(html.unescape(found.group(1)))
+    for url in candidates:
+        if url and url.startswith(("https://", "http://")):
+            return url.replace("http://", "https://", 1)
+    return None
+
+
 def published_ts(entry):
     parsed = entry.get("published_parsed") or entry.get("updated_parsed")
     return timegm(parsed) if parsed else None

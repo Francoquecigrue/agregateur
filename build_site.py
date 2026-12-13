@@ -14,7 +14,7 @@ from pathlib import Path
 
 import feedparser
 
-from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, published_ts
+from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
 from feeds import FEEDS
 
 OUT = Path(__file__).with_name("public")
@@ -47,6 +47,7 @@ def collect():
             articles[link] = {
                 "l": link, "t": html.unescape(title), "r": clean_summary(e.get("summary")),
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
+                "i": image_url(e),
             }
     items = sorted(articles.values(), key=lambda a: a["d"], reverse=True)[:MAX_ARTICLES]
     return {"generated": now, "articles": items, "errors": errors,
