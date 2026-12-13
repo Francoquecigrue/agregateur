@@ -14,7 +14,7 @@
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin:0 auto; max-width:46rem; padding:0 1rem 4rem; font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--texte); background:var(--fond); }
-    header { position:sticky; top:0; background:var(--fond); padding:calc(.75rem + env(safe-area-inset-top)) 0 .6rem; border-bottom:1px solid var(--ligne); z-index:1; }
+    header { padding:calc(.75rem + env(safe-area-inset-top)) 0 .6rem; border-bottom:1px solid var(--ligne); z-index:1; }
     .ligne1 { display:flex; justify-content:space-between; align-items:baseline; }
     h1 { font-size:1.3rem; margin:0; }
     .discret { color:var(--discret); font-size:.8rem; }
@@ -29,11 +29,13 @@
     .vignette { flex:none; width:96px; height:96px; border-radius:10px; object-fit:cover; background:var(--ligne); margin-top:.2rem; }
     article.une > a { flex-direction:column; gap:.6rem; }
     article.une .vignette { width:100%; height:auto; aspect-ratio:16/9; margin:0; }
-    article.une h2 { font-size:1.3rem; }
+    article.une { padding:1.1rem 0 1.3rem; }
+    article.une h2 { font-size:1.2rem; }
     article h2 { font-size:1.05rem; margin:.2rem 0 .25rem; line-height:1.35; }
     article p { margin:0; color:var(--discret); font-size:.92rem; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
     article.lu h2 { color:var(--discret); font-weight:500; }
     article.lu .vignette { opacity:.55; }
+    .puces + .puces { margin-top:.4rem; }
     .pastille { width:.5rem; height:.5rem; border-radius:50%; display:inline-block; }
     .meta { font-size:.78rem; color:var(--discret); display:flex; gap:.35rem; flex-wrap:wrap; align-items:center; }
     .source { font-weight:600; color:var(--texte); }
@@ -46,7 +48,9 @@
   <div class="ligne1"><h1>Actualités</h1><span class="discret" id="maj"></span></div>
   <div class="discret" id="aujourdhui"></div>
   <div class="puces" id="sources"></div>
+  <div class="puces" id="themes"></div>
   <div class="puces">
+    <button class="puce" id="vue" aria-pressed="false">Vue liste</button>
     <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
     <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
   </div>
@@ -60,7 +64,8 @@ var store = {
   get: function (k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 };
-var etat = store.get("filtres", { source: "", gratuit: false, nonlus: false });
+var etat = Object.assign({ source: "", theme: "", gratuit: false, nonlus: false, liste: false },
+                         store.get("filtres", {}));
 var lus = store.get("lus", {});
 
 // oublier les articles lus de plus de 30 jours
@@ -83,6 +88,15 @@ function puces() {
     b.onclick = function () { etat.source = s; maj(); };
     box.appendChild(b);
   });
+  var tbox = document.getElementById("themes"); tbox.innerHTML = "";
+  [""].concat(DATA.themes || []).forEach(function (t) {
+    var b = el("button", "puce", t || "Tous les thèmes");
+    b.setAttribute("aria-pressed", etat.theme === t);
+    b.onclick = function () { etat.theme = t; maj(); };
+    tbox.appendChild(b);
+  });
+  if (etat.theme && (DATA.themes || []).indexOf(etat.theme) < 0) etat.theme = "";
+  document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
   document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
   document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
 }
@@ -102,11 +116,12 @@ function liste() {
   var n = 0, dernierJour = null;
   DATA.articles.forEach(function (a) {
     if (etat.source && a.s !== etat.source) return;
+    if (etat.theme && a.th !== etat.theme) return;
     if (etat.gratuit && a.a !== "free") return;
     if (etat.nonlus && lus[a.l]) return;
     var j = jour(a.d);
     if (j !== dernierJour) { main.appendChild(el("div", "jour", j)); dernierJour = j; }
-    var une = n === 0 && a.i;
+    var une = a.i && (!etat.liste || n === 0);
     n++;
     var art = el("article", (une ? "une " : "") + (lus[a.l] ? "lu" : ""));
     var lien = el("a"); lien.href = a.l; lien.target = "_blank"; lien.rel = "noopener noreferrer";
@@ -115,7 +130,7 @@ function liste() {
     var pastille = el("span", "pastille"); pastille.style.background = COULEURS[a.s] || "var(--discret)";
     meta.appendChild(pastille);
     meta.appendChild(el("span", "source", a.s));
-    meta.appendChild(el("span", null, "· " + a.c));
+    meta.appendChild(el("span", null, "· " + (a.th && a.th !== "Autres" ? a.th : a.c)));
     meta.appendChild(el("span", null, "· " + fmt(a.d)));
     if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
     if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
@@ -140,6 +155,7 @@ function liste() {
 
 function maj() { store.set("filtres", etat); puces(); liste(); }
 
+document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; maj(); };
 document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };
 document.getElementById("nonlus").onclick = function () { etat.nonlus = !etat.nonlus; maj(); };
 var t = new Date().toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });

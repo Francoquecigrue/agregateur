@@ -21,6 +21,35 @@ OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
 MAX_ARTICLES = 400
 
+# Thèmes communs aux trois médias, déduits de la rubrique du flux puis des catégories de l'article.
+THEMES = [
+    ("Belgique", ("belgique", "politique belge", "politique", "régions", "regions", "bruxelles",
+                  "wallonie", "flandre", "judiciaire", "mobilit", "enseignement", "brabant", "liège",
+                  "hainaut", "namur")),
+    ("Monde", ("monde", "international", "europe", "union europ", "ukraine", "moyen-orient", "amérique",
+               "asie", "afrique", "océanie", "présidentielle", "midterms")),
+    ("Économie", ("économie", "economie", "entreprise", "conjoncture", "finances", "placements",
+                  "immobilier", "consommation", "emploi", "énergie", "digital")),
+    ("Culture", ("culture", "cinéma", "musique", "livres", "arts", "scènes", "télé", "séries", "films",
+                 "médias", "classique", "la premiere")),
+    ("Sport", ("sport", "football", "tennis", "cyclisme", "golf", "hockey", "moteurs")),
+    ("Planète & sciences", ("planète", "environnement", "santé", "sciences", "climat", "meteo", "météo")),
+    ("Société", ("société", "societe", "lifestyle", "magazine")),
+    ("Opinions", ("opinion", "edito", "débat", "chronique", "entretien")),
+]
+GENERIC_SECTIONS = {"général", "info", "dernière minute"}
+
+
+def theme(section, tags):
+    candidates = [] if section.lower() in GENERIC_SECTIONS else [section]
+    candidates += [t.get("term") or "" for t in tags or []]
+    for text in candidates:
+        low = text.lower()
+        for name, keywords in THEMES:
+            if any(k in low for k in keywords):
+                return name
+    return "Autres"
+
 
 def collect():
     now = int(time.time())
@@ -47,11 +76,13 @@ def collect():
             articles[link] = {
                 "l": link, "t": html.unescape(title), "r": clean_summary(e.get("summary")),
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
-                "i": image_url(e),
+                "i": image_url(e), "th": theme(section, e.get("tags")),
             }
     items = sorted(articles.values(), key=lambda a: a["d"], reverse=True)[:MAX_ARTICLES]
+    present = {a["th"] for a in items}
+    themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors,
-            "sources": sorted({f[0] for f in FEEDS})}
+            "sources": sorted({f[0] for f in FEEDS}), "themes": themes}
 
 
 def main():
@@ -66,6 +97,10 @@ def main():
         "display": "standalone", "background_color": "#fafaf9", "theme_color": "#fafaf9",
     }), encoding="utf-8")
     print(f"{len(data['articles'])} articles, {len(data['errors'])} flux en erreur")
+    counts = {}
+    for a in data["articles"]:
+        counts[a["th"]] = counts.get(a["th"], 0) + 1
+    print("Thèmes :", ", ".join(f"{t} {counts[t]}" for t in data["themes"]))
     for e in data["errors"]:
         print(f"  ERREUR {e['source']} / {e['section']} : {e['message']}")
 
