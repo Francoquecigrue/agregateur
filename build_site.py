@@ -210,6 +210,12 @@ def main():
     suivis = [a for a in history if a["s"] not in OBSERVATOIRE]  # tendances sans l'observatoire
     data["tendances"] = clusters(suivis, now - 36 * 3600, now)[:15]
     data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
+    # mêmes tendances, calculées séparément pour chaque zone (thème de l'article)
+    data["zones"] = {}
+    for zone in ("Belgique", "France", "Monde"):
+        z = [a for a in suivis if a.get("th") == zone]
+        data["zones"][zone] = {"jour": clusters(z, now - 36 * 3600, now)[:12],
+                               "semaine": clusters(z, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:12]}
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
@@ -242,6 +248,7 @@ def main():
         par_source[a["s"]] = (n + (a["th"] == "Autres"), tot + 1)
     print("Autres par média :", ", ".join(f"{s} {n}/{t}" for s, (n, t) in sorted(par_source.items(), key=lambda x: -x[1][0]) if n))
     print(f"Historique : {len(history)} articles sur {data['historique_jours']} jours")
+    print("Tendances par zone :", ", ".join(f"{z} {len(v['jour'])}/{len(v['semaine'])}" for z, v in data["zones"].items()))
     for name in ("tendances", "semaine"):
         print(f"{name} : {len(data[name])} sujets")
         for c in data[name][:8]:

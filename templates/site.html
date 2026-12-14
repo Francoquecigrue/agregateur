@@ -440,11 +440,20 @@ function vueAlertes(main) {
   alertesVues = Math.floor(Date.now() / 1000); store.set("alertesVues", alertesVues);
 }
 
+var zone = store.get("zone", "");
 function vueTendances(main) {
   var pj = puce("Aujourd'hui", periode === "jour", function () { periode = "jour"; liste(); });
   var ps = puce("7 derniers jours", periode === "semaine", function () { periode = "semaine"; liste(); });
   var r = el("div", "puces"); r.appendChild(pj); r.appendChild(ps); main.appendChild(r);
-  var sujets = (periode === "jour" ? DATA.tendances : DATA.semaine) || [];
+  var zones = DATA.zones || {};
+  if (zone && !zones[zone]) zone = "";
+  var rz = el("div", "puces");
+  rz.appendChild(puce("Toutes zones", !zone, function () { zone = ""; store.set("zone", zone); liste(); }));
+  Object.keys(zones).forEach(function (z) {
+    rz.appendChild(puce(z, zone === z, function () { zone = z; store.set("zone", zone); liste(); }));
+  });
+  main.appendChild(rz);
+  var sujets = (zone ? zones[zone][periode] : (periode === "jour" ? DATA.tendances : DATA.semaine)) || [];
   main.appendChild(el("p", "discret", periode === "jour"
     ? "Les sujets couverts par plusieurs médias depuis hier, du plus repris au moins repris."
     : "Le résumé de la semaine : les sujets les plus repris sur " + (DATA.historique_jours || 0) + " jours d'historique."));
