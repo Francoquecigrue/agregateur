@@ -1,0 +1,23 @@
+name: Comparer les traductions
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [comparer_traduction.py]
+
+permissions:
+  contents: read
+
+jobs:
+  comparer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install transformers sacremoses
+      - run: python comparer_traduction.py
