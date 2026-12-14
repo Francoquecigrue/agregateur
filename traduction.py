@@ -25,7 +25,7 @@ _translators = {}
 
 
 def key(text):
-    return "v2" + hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
+    return ("v4" if nllb_available() else "v3") + hashlib.sha1(text.encode("utf-8")).hexdigest()[:16]
 
 
 def _get(url):
@@ -74,6 +74,37 @@ def _run(src, dst, texts):
     return out
 
 
+NLLB_DIR = MODELS_DIR / "nllb"   # NLLB-200 1.3B (Meta), converti pour CTranslate2 par le workflow
+NLLB_CODES = {"nl": "nld_Latn", "en": "eng_Latn", "fr": "fra_Latn"}
+
+
+def nllb_available():
+    return (NLLB_DIR / "model.bin").exists()
+
+
+def _run_nllb(src, texts):
+    """Traduction directe vers le français avec NLLB, phrase par phrase."""
+    if "nllb" not in _translators:
+        import ctranslate2
+        import sentencepiece
+        _translators["nllb"] = (ctranslate2.Translator(str(NLLB_DIR), device="cpu", compute_type="int8"),
+                                sentencepiece.SentencePieceProcessor(model_file=str(NLLB_DIR / "sentencepiece.bpe.model")))
+    translator, sp = _translators["nllb"]
+    tokens = [[NLLB_CODES[src]] + sp.encode(t, out_type=str) + ["</s>"] for t in texts]
+    results = translator.translate_batch(tokens, target_prefix=[[NLLB_CODES["fr"]]] * len(texts), beam_size=4,
+                                         max_batch_size=16, max_decoding_length=256, repetition_penalty=1.1)
+    out = []
+    for r in results:
+        pieces = [p for p in r.hypotheses[0] if p != NLLB_CODES["fr"]]
+        out.append(re.sub(r"\s+", " ", sp.decode_pieces(pieces).replace("▁", " ")).strip())
+    return out
+
+
+def straight_quotes(text):
+    """Guillemets typographiques → droits : Argos les traduisait en points ou en phrases inventées."""
+    return re.sub(r"[“”„«»]", '"', re.sub(r"[‘’‚]", "'", text))
+
+
 def _sentences(text):
     parts = re.split(r"(?<=[.!?])\s+", text.strip())
     return [p for p in parts if p]
@@ -84,11 +115,14 @@ def translate_texts(texts, cache, src="nl"):
     todo = sorted({t for t in texts if t and key(t) not in cache})
     if todo:
         # découper en phrases : les modèles traduisent mieux des phrases courtes
-        pieces = sorted({s for t in todo for s in _sentences(t)})
-        english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
-        french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
+        pieces = sorted({s for t in todo for s in _sentences(straight_quotes(t))})
+        if src == "nl" and nllb_available():
+            french = dict(zip(pieces, _run_nllb(src, pieces)))
+        else:
+            english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
+            french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
         for t in todo:
-            cache[key(t)] = " ".join(french[s] for s in _sentences(t))
+            cache[key(t)] = " ".join(french[s] for s in _sentences(straight_quotes(t)))
     return [cache.get(key(t), t) if t else t for t in texts]
 
 
