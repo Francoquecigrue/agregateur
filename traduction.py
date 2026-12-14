@@ -106,8 +106,18 @@ def straight_quotes(text):
 
 
 def _sentences(text):
-    parts = re.split(r"(?<=[.!?])\s+", text.strip())
+    """Découpe en phrases, et aussi aux deux-points : NLLB sautait parfois la partie avant « : »."""
+    parts = re.split(r"(?<=[.!?])\s+|(?<=\S):\s+", text.strip())
     return [p for p in parts if p]
+
+
+def _join(text, translated):
+    """Recolle les morceaux traduits avec les séparateurs d'origine (espace ou deux-points)."""
+    seps = [": " if ":" in m.group(0) else " " for m in re.finditer(r"(?<=[.!?])\s+|(?<=\S):\s+", text.strip())]
+    out = translated[0] if translated else ""
+    for sep, piece in zip(seps, translated[1:]):
+        out += sep + piece
+    return out
 
 
 def translate_texts(texts, cache, src="nl"):
@@ -116,13 +126,16 @@ def translate_texts(texts, cache, src="nl"):
     if todo:
         # découper en phrases : les modèles traduisent mieux des phrases courtes
         pieces = sorted({s for t in todo for s in _sentences(straight_quotes(t))})
+        english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
+        french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
         if src == "nl" and nllb_available():
-            french = dict(zip(pieces, _run_nllb(src, pieces)))
-        else:
-            english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
-            french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
+            # NLLB traduit mieux, mais il lui arrive d'omettre un morceau : dans ce cas, on garde Argos
+            for p, fr in zip(pieces, _run_nllb(src, pieces)):
+                if len(fr) >= 0.7 * len(french[p]):
+                    french[p] = fr
         for t in todo:
-            cache[key(t)] = " ".join(french[s] for s in _sentences(straight_quotes(t)))
+            q = straight_quotes(t)
+            cache[key(t)] = _join(q, [french[s] for s in _sentences(q)])
     return [cache.get(key(t), t) if t else t for t in texts]
 
 
