@@ -32,6 +32,8 @@
     .discret { color:var(--discret); font-size:.8rem; }
     .puces { display:flex; gap:.4rem; overflow-x:auto; margin-top:.6rem; padding-bottom:.1rem; scrollbar-width:none; }
     .puces::-webkit-scrollbar { display:none; }
+    /* souris : les puces passent à la ligne au lieu de défiler (pas de glissement au doigt) */
+    @media (hover:hover) and (pointer:fine) { .puces { flex-wrap:wrap; overflow-x:visible; } }
     .puce { flex:none; font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
     .puce.exclu { text-decoration:line-through; color:var(--discret); border-style:dashed; }
     .puce[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
@@ -89,9 +91,9 @@
   <div class="puces" id="vues"></div>
   <div class="puces" id="actifs"></div>
   <div id="filtres" hidden>
-    <div class="discret" style="margin-top:.3rem">Thèmes : un appui pour afficher, un deuxième pour exclure, un troisième pour annuler.</div>
     <div class="puces" id="groupes"></div>
     <div class="puces" id="sources"></div>
+    <div class="discret" style="margin-top:.3rem">Thèmes : un appui pour afficher, un deuxième pour exclure, un troisième pour annuler.</div>
     <div class="puces" id="themes"></div>
     <div class="puces">
       <button class="puce" id="vue" aria-pressed="false">Vue liste</button>
