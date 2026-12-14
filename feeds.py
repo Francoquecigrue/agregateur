@@ -46,6 +46,17 @@ FEEDS = [
     ("Le Figaro", "International", "https://www.lefigaro.fr/rss/figaro_international.xml"),
     ("Le Figaro", "Économie", "https://www.lefigaro.fr/rss/figaro_economie.xml"),
     ("Le Figaro", "Culture", "https://www.lefigaro.fr/rss/figaro_culture.xml"),
+    ("Franceinfo", "À la une", "https://www.francetvinfo.fr/titres.rss"),
+    ("Franceinfo", "France", "https://www.francetvinfo.fr/france.rss"),
+    ("Franceinfo", "Monde", "https://www.francetvinfo.fr/monde.rss"),
+    ("Franceinfo", "Politique", "https://www.francetvinfo.fr/politique.rss"),
+    ("L'Humanité", "Général", "https://www.humanite.fr/feed"),
+    # Observatoire des médias Bolloré : visibles seulement dans leur groupe
+    ("CNews", "Général", "https://www.cnews.fr/rss.xml"),
+    ("Europe 1", "Général", "https://www.europe1.fr/rss.xml"),
+    ("JDD", "Général", "https://www.lejdd.fr/rss.xml"),
+    ("Capital", "Économie", "https://feed.prismamediadigital.com/v1/cap/rss"),
+    ("Front populaire", "Général", "https://frontpopulaire.fr/rss"),
 
     # Mediapart (entièrement réservé aux abonnés)
     ("Mediapart", "À la une", "https://www.mediapart.fr/articles/feed"),
@@ -93,6 +104,8 @@ FEEDS = [
     ("Arrêt sur images", "Médias", "https://api.arretsurimages.net/api/public/rss/all-content"),
     ("Les Jours", "À la une", "https://lesjours.fr/rss.xml"),
     ("Blast", "À la une", "https://api.blast-info.fr/rss.xml"),
+    ("Frustration", "Général", "https://www.frustrationmagazine.fr/feed/"),
+    ("Regards", "Général", "https://regards.fr/feed/"),
     ("Mediacités", "France", "https://www.mediacites.fr/feed/"),
     ("Marsactu", "France", "https://marsactu.fr/feed/"),
     ("Splann!", "Général", "https://splann.org/feed/"),
@@ -107,9 +120,12 @@ FEEDS = [
 ]
 
 # Groupes de médias proposés comme filtres (un média peut être dans plusieurs groupes).
+# Médias du groupe Bolloré, suivis à part : absents du fil général, des alertes et des tendances.
+OBSERVATOIRE = ["CNews", "Europe 1", "JDD", "Capital", "Front populaire"]
+
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
-    ("Presse française", ["Le Monde", "Libération", "Le Figaro"]),
+    ("Presse française", ["Le Monde", "Libération", "Le Figaro", "Franceinfo", "L'Humanité"]),
     ("International", ["BBC", "Al Jazeera", "The Guardian", "DW", "New York Times", "Politico Europe", "ANSA",
                        "The Intercept", "openDemocracy", "Investigate Europe"]),
     ("International en français", ["France 24", "RFI", "Euronews", "BBC Afrique", "Courrier international",
@@ -119,7 +135,8 @@ GROUPS = [
     ("Indépendants français", ["Mediapart", "Reporterre", "Basta!", "Disclose", "StreetPress", "Politis",
                                "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast",
                                "Mediacités", "Marsactu", "Splann!", "Vert", "Bon Pote", "Le Grand Continent",
-                               "Socialter", "CQFD", "Lundi matin"]),
+                               "Socialter", "CQFD", "Lundi matin", "Frustration", "Regards"]),
+    ("Observatoire Bolloré", OBSERVATOIRE),
 ]
 
 # Médias dont tous les articles sont payants, même si le flux ne le dit pas.

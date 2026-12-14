@@ -18,7 +18,8 @@ from pathlib import Path
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
-from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES
+from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES, OBSERVATOIRE
+import medias
 from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
 import reconstruit
@@ -138,6 +139,8 @@ def collect():
     keep = {a["l"] for a in articles.values()}
     rcache = {k: v for k, v in rcache.items() if k in keep or v.get("vu", 0) > now - 7 * 86400}
     ordered = sorted(articles.values(), key=lambda a: a["d"], reverse=True)
+    observes = [a for a in ordered if a["s"] in OBSERVATOIRE]  # hors plafond, pour ne pas évincer les autres
+    ordered = [a for a in ordered if a["s"] not in OBSERVATOIRE]
     items = ordered[:MAX_ARTICLES]
     # les médias qui publient peu gardent au moins leurs derniers articles, même s'ils sont plus anciens
     kept, count = {a["l"] for a in items}, {}
@@ -147,13 +150,15 @@ def collect():
         if count.get(a["s"], 0) < MIN_PER_SOURCE and a["l"] not in kept:
             items.append(a)
             count[a["s"]] = count.get(a["s"], 0) + 1
+    items += observes
     items.sort(key=lambda a: a["d"], reverse=True)
     present = {a["th"] for a in items}
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
             "sources": list(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES])), "themes": themes,
             "groups": [{"name": n, "sources": m} for n, m in GROUPS],
-            "langues": LANGUAGES}
+            "langues": LANGUAGES, "observatoire": OBSERVATOIRE,
+            "medias": medias.fiches(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES]))}
 
 
 def load_published(name, default):
@@ -202,8 +207,9 @@ def main():
     cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
     cache = dict(list(cache.items())[-CACHE_MAX:])
     history = merge_history(load_published("historique.json", []), data["articles"], now)
-    data["tendances"] = clusters(history, now - 36 * 3600, now)[:15]
-    data["semaine"] = clusters(history, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
+    suivis = [a for a in history if a["s"] not in OBSERVATOIRE]  # tendances sans l'observatoire
+    data["tendances"] = clusters(suivis, now - 36 * 3600, now)[:15]
+    data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")

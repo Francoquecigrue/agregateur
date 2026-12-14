@@ -98,6 +98,7 @@
       <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
       <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
     </div>
+    <div class="puces" id="gestionfils"></div>
   </div>
   <details id="erreurs" hidden><summary></summary><ul></ul></details>
 </header>
@@ -125,6 +126,21 @@ var store = {
 var etat = Object.assign({ vue: "", groupe: "", source: "", avec: [], sans: [], gratuit: false, nonlus: false, liste: false },
                          store.get("filtres", {}));
 if (etat.theme) { etat.avec = [etat.theme]; delete etat.theme; }  // ancien réglage (un seul thème)
+// fils fixes : un nom + des filtres (groupe, média, thèmes), modifiables
+var FILS_DEFAUT = [{ nom: "Belgique", f: { avec: ["Belgique"] } }, { nom: "France", f: { avec: ["France"] } },
+                   { nom: "Monde", f: { avec: ["Monde"] } }, { nom: "Observatoire Bolloré", f: { groupe: "Observatoire Bolloré" } }];
+var fils = store.get("fils", FILS_DEFAUT);
+function filtreDe(f) { return { groupe: f.groupe || "", source: f.source || "", avec: (f.avec || []).slice(), sans: (f.sans || []).slice() }; }
+function filtreActuel() { return filtreDe(etat); }
+function memeFiltre(a, b) { return JSON.stringify(filtreDe(a)) === JSON.stringify(filtreDe(b)); }
+function filActif() { return etat.vue ? null : fils.filter(function (x) { return memeFiltre(x.f, etat); })[0] || null; }
+function appliquerFil(f) { var n = filtreDe(f); etat.groupe = n.groupe; etat.source = n.source; etat.avec = n.avec; etat.sans = n.sans; etat.vue = ""; maj(); }
+function enregistrerFil() {
+  var nom = (prompt("Nom du fil (ex. Actu Belgique)") || "").trim();
+  if (!nom) return;
+  fils = fils.filter(function (x) { return x.nom !== nom; });
+  fils.push({ nom: nom, f: filtreActuel() }); store.set("fils", fils); filtresOuverts = false; maj();
+}
 var lus = store.get("lus", {});
 var recherche = "";
 var filtresOuverts = false;
@@ -178,12 +194,18 @@ function rangee(id, items) { var box = document.getElementById(id); box.innerHTM
 
 function sourcesDuGroupe() {
   var g = (DATA.groups || []).filter(function (g) { return g.name === etat.groupe; })[0];
-  return g ? g.sources : DATA.sources;
+  if (g) return g.sources;
+  // les médias de l'observatoire (Bolloré) n'apparaissent que dans leur groupe
+  var obs = DATA.observatoire || [];
+  return DATA.sources.filter(function (s) { return obs.indexOf(s) < 0; });
 }
 
 function entetes() {
-  var vues = [puce("Fil", !etat.vue, function () { etat.vue = ""; maj(); }),
-              puce("Tendances", etat.vue === "#tendances", function () { etat.vue = "#tendances"; maj(); })];
+  var actif = filActif(), vide = memeFiltre({}, etat);
+  var vues = [puce("Tout", !etat.vue && vide, function () { appliquerFil({}); })];
+  fils.forEach(function (x) { vues.push(puce(x.nom, actif === x, function () { appliquerFil(x.f); })); });
+  if (!etat.vue && !vide && !actif) vues.push(puce("Fil perso", true, function () { filtresOuverts = true; entetes(); }));
+  vues.push(puce("Tendances", etat.vue === "#tendances", function () { etat.vue = "#tendances"; maj(); }));
   var nbAlertes = resultatsAlertes().filter(function (a) { return a.d > alertesVues; }).length;
   vues.push(puce("Alertes" + (nbAlertes ? " · " + nbAlertes + " nouv." : ""), etat.vue === "#alertes", function () { etat.vue = "#alertes"; maj(); }));
   if (partage) vues.unshift(puce("Reçu : " + partage.nom, etat.vue === "#partage", function () { etat.vue = "#partage"; maj(); }));
@@ -239,6 +261,23 @@ function entetes() {
       return b;
     })));
 
+  var gf = [];
+  if (!vide && !actif) gf.push(puce("★ Enregistrer ces filtres comme fil", false, enregistrerFil));
+  if (actif) {
+    gf.push(puce("Renommer « " + actif.nom + " »", false, function () {
+      var n = (prompt("Nouveau nom", actif.nom) || "").trim(); if (!n) return;
+      actif.nom = n; store.set("fils", fils); maj(); }));
+    gf.push(puce("Supprimer ce fil", false, function () {
+      if (!confirm("Supprimer le fil « " + actif.nom + " » ?")) return;
+      fils = fils.filter(function (x) { return x !== actif; }); store.set("fils", fils); maj(); }));
+  }
+  if (fils.length > 1) gf.push(puce("Ordre des fils", false, function () {
+    var r = prompt("Ordre des fils, séparés par des virgules", fils.map(function (x) { return x.nom; }).join(", "));
+    if (!r) return;
+    var ordre = r.split(",").map(function (x) { return x.trim(); });
+    fils.sort(function (a, b) { var i = ordre.indexOf(a.nom), j = ordre.indexOf(b.nom); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    store.set("fils", fils); maj(); }));
+  rangee("gestionfils", gf);
   document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
   document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
   document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
@@ -252,6 +291,7 @@ function nouvelleListe() {
 }
 
 function panneauListes(a, art, zone) {
+  if (zone.dataset.fiche) { zone.innerHTML = ""; delete zone.dataset.fiche; }
   if (zone.firstChild) { zone.innerHTML = ""; return; }
   var p = el("div", "panneau");
   Object.keys(listes).forEach(function (n) {
@@ -336,6 +376,25 @@ function carte(a, une) {
     };
     actions.appendChild(orig);
   }
+  var fiche = (DATA.medias || {})[a.s];
+  if (fiche) {
+    var qui = el("button", "action", "ⓘ Qui détient " + a.s + " ?");
+    qui.onclick = function () {
+      if (zone.dataset.fiche) { zone.innerHTML = ""; delete zone.dataset.fiche; return; }
+      zone.innerHTML = ""; zone.dataset.fiche = "1";
+      var p = el("div", "panneau fiche");
+      p.appendChild(el("strong", null, a.s));
+      p.appendChild(el("div", null, "Propriétaire : " + fiche.p));
+      p.appendChild(el("p", null, fiche.x));
+      var w = el("a", null, "Vérifier sur Wikipédia ↗");
+      w.href = "https://fr.wikipedia.org/w/index.php?search=" + encodeURIComponent(a.s + " média");
+      w.target = "_blank"; w.rel = "noopener noreferrer";
+      p.appendChild(w);
+      p.appendChild(el("div", "discret", "Fiche rédigée en décembre 2026 ; les actionnariats évoluent."));
+      zone.appendChild(p);
+    };
+    actions.appendChild(qui);
+  }
   if ((DATA.langues || {})[a.s] && DATA.langues[a.s] !== "fr") {
     var tr = el("a", "action", "Article traduit");
     tr.href = "https://translate.google.com/translate?sl=" + DATA.langues[a.s] + "&tl=fr&u=" + encodeURIComponent(a.l);
@@ -350,7 +409,9 @@ function carte(a, une) {
 function resultatsAlertes() {
   if (!alertes.length) return [];
   var mots = alertes.map(norm);
+  var obs = DATA.observatoire || [];
   return DATA.articles.filter(function (a) {
+    if (obs.indexOf(a.s) >= 0) return false;
     var txt = " " + norm(a.t + " " + a.r) + " ";
     return mots.some(function (m) { return txt.indexOf(m) >= 0; });
   });
