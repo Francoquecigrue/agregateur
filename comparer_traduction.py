@@ -15,21 +15,25 @@ for url in ("https://www.vrt.be/vrtnws/nl.rss.articles.xml", "https://www.standa
             textes.append(r)
 textes = [t for t in textes if t]
 
+import re
+def guillemets(t):
+    return re.sub(r"[“”„«»]", '"', re.sub(r"[‘’‚]", "'", t))
 t0 = time.time()
-argos = translate_texts(textes, {}, "nl")
-print(f"Argos : {time.time() - t0:.1f} s")
+argos = translate_texts([guillemets(t) for t in textes], {}, "nl")
+print(f"Argos (guillemets droits) : {time.time() - t0:.1f} s")
 
-from transformers import MarianMTModel, MarianTokenizer
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 resultats = {}
-for nom in ("Helsinki-NLP/opus-mt-nl-fr", "Helsinki-NLP/opus-mt-tc-big-nl-fr"):
+for nom in ("facebook/nllb-200-distilled-600M", "facebook/nllb-200-distilled-1.3B"):
     try:
         t0 = time.time()
-        tok = MarianTokenizer.from_pretrained(nom)
-        mod = MarianMTModel.from_pretrained(nom)
+        tok = AutoTokenizer.from_pretrained(nom, src_lang="nld_Latn")
+        mod = AutoModelForSeq2SeqLM.from_pretrained(nom)
+        fr = tok.convert_tokens_to_ids("fra_Latn")
         out = []
         for i in range(0, len(textes), 8):
-            b = tok(textes[i:i + 8], return_tensors="pt", padding=True, truncation=True)
-            out += tok.batch_decode(mod.generate(**b, num_beams=4, max_new_tokens=256), skip_special_tokens=True)
+            b = tok([guillemets(t) for t in textes[i:i + 8]], return_tensors="pt", padding=True, truncation=True)
+            out += tok.batch_decode(mod.generate(**b, forced_bos_token_id=fr, num_beams=4, max_new_tokens=300), skip_special_tokens=True)
         resultats[nom] = out
         print(f"{nom} : {time.time() - t0:.1f} s")
     except Exception as exc:
