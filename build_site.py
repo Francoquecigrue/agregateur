@@ -212,8 +212,13 @@ def main():
     data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
     # mêmes tendances, calculées séparément pour chaque zone (thème de l'article)
     data["zones"] = {}
+    # zone = thème de l'article, ou origine du média quand l'article ne parle pas d'un autre pays
+    origine = {"Belgique": {m for n, ms in GROUPS if n in ("Presse belge", "Presse flamande", "Indépendants belges") for m in ms},
+               "France": {m for n, ms in GROUPS if n in ("Presse française", "Indépendants français") for m in ms}}
     for zone in ("Belgique", "France", "Monde"):
-        z = [a for a in suivis if a.get("th") == zone]
+        autres = {"Monde", "Belgique", "France"} - {zone}
+        z = [a for a in suivis if a.get("th") == zone
+             or (a["s"] in origine.get(zone, ()) and a.get("th") not in autres)]
         data["zones"][zone] = {"jour": clusters(z, now - 36 * 3600, now)[:12],
                                "semaine": clusters(z, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:12]}
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
