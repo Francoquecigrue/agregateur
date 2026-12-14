@@ -4,6 +4,14 @@ Chaque flux : (média, rubrique, URL).
 """
 
 FEEDS = [
+    # fact-checking : avant RTBF et Le Monde, pour que leurs articles portent ce nom
+    ("Les Décodeurs", "Vérification", "https://www.lemonde.fr/les-decodeurs/rss_full.xml"),
+    ("RTBF Faky", "Vérification", "https://rss.rtbf.be/article/rss/highlight_rtbf_fact-checking.xml"),
+    # vidéos et podcasts : visibles seulement dans leur fil
+    ("Blast (vidéos)", "Vidéo", "https://www.youtube.com/feeds/videos.xml?channel_id=UC__xRB5L4toU9yYawt_lIKg"),
+    ("Mediapart (vidéos)", "Vidéo", "https://www.youtube.com/feeds/videos.xml?channel_id=UCdnaDhU-LDQrIEEmSIfq0-Q"),
+    ("Affaires sensibles", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_0b91efaf-26e6-11e4-907f-782bcb6744eb.xml"),
+    ("Les Pieds sur terre", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_14303c46-3c2f-486f-a063-fadf9719bff3.xml"),
     # La Libre Belgique — liste officielle : https://www.lalibre.be/rss/about/
     ("La Libre", "Belgique", "https://www.lalibre.be/arc/outboundfeeds/rss/section/belgique/?outputType=xml"),
     ("La Libre", "International", "https://www.lalibre.be/arc/outboundfeeds/rss/section/international/?outputType=xml"),
@@ -122,6 +130,10 @@ FEEDS = [
 # Groupes de médias proposés comme filtres (un média peut être dans plusieurs groupes).
 # Médias du groupe Bolloré, suivis à part : absents du fil général, des alertes et des tendances.
 OBSERVATOIRE = ["CNews", "Europe 1", "JDD", "Capital", "Front populaire"]
+VIDEOS = ["Blast (vidéos)", "Mediapart (vidéos)"]
+PODCASTS = ["Affaires sensibles", "Les Pieds sur terre"]
+HORS_FIL = OBSERVATOIRE + VIDEOS + PODCASTS  # absents du fil « Tout », des alertes et des tendances
+FORMATS = {**{s: "vidéo" for s in VIDEOS}, **{s: "podcast" for s in PODCASTS}}
 
 GROUPS = [
     ("Presse belge", ["La Libre", "Le Soir", "RTBF"]),
@@ -136,6 +148,9 @@ GROUPS = [
                                "Alternatives Économiques", "Arrêt sur images", "Les Jours", "Blast",
                                "Mediacités", "Marsactu", "Splann!", "Vert", "Bon Pote", "Le Grand Continent",
                                "Socialter", "CQFD", "Lundi matin", "Frustration", "Regards"]),
+    ("Vérification des faits", ["Les Décodeurs", "RTBF Faky"]),
+    ("Vidéos", VIDEOS),
+    ("Podcasts", PODCASTS),
     ("Observatoire Bolloré", OBSERVATOIRE),
 ]
 

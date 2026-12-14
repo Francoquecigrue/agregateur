@@ -93,6 +93,8 @@ def image_url(entry):
     for l in entry.get("links", []) or []:
         if l.get("rel") == "enclosure" and (l.get("type") or "").startswith("image"):
             candidates.append(l.get("href"))
+    if (entry.get("image") or {}).get("href"):  # image d'épisode de podcast (itunes:image)
+        candidates.append(entry["image"]["href"])
     found = IMG_RE.search(entry.get("summary") or "")
     if found:
         candidates.append(html.unescape(found.group(1)))

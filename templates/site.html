@@ -132,6 +132,12 @@ if (etat.theme) { etat.avec = [etat.theme]; delete etat.theme; }  // ancien rég
 var FILS_DEFAUT = [{ nom: "Belgique", f: { avec: ["Belgique"] } }, { nom: "France", f: { avec: ["France"] } },
                    { nom: "Monde", f: { avec: ["Monde"] } }, { nom: "Observatoire Bolloré", f: { groupe: "Observatoire Bolloré" } }];
 var fils = store.get("fils", FILS_DEFAUT);
+if (store.get("filsV", 1) < 2) {  // nouveaux fils proposés après la première version
+  [{ nom: "Vidéos", f: { groupe: "Vidéos" } }, { nom: "Podcasts", f: { groupe: "Podcasts" } }].forEach(function (x) {
+    if (!fils.some(function (y) { return y.nom === x.nom; })) fils.push(x);
+  });
+  store.set("fils", fils); store.set("filsV", 2);
+}
 function filtreDe(f) { return { groupe: f.groupe || "", source: f.source || "", avec: (f.avec || []).slice(), sans: (f.sans || []).slice() }; }
 function filtreActuel() { return filtreDe(etat); }
 function memeFiltre(a, b) { return JSON.stringify(filtreDe(a)) === JSON.stringify(filtreDe(b)); }
@@ -197,7 +203,7 @@ function rangee(id, items) { var box = document.getElementById(id); box.innerHTM
 function sourcesDuGroupe() {
   var g = (DATA.groups || []).filter(function (g) { return g.name === etat.groupe; })[0];
   if (g) return g.sources;
-  // les médias de l'observatoire (Bolloré) n'apparaissent que dans leur groupe
+  // observatoire Bolloré, vidéos et podcasts : seulement dans leur groupe
   var obs = DATA.observatoire || [];
   return DATA.sources.filter(function (s) { return obs.indexOf(s) < 0; });
 }
@@ -339,6 +345,8 @@ function carte(a, une) {
   if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
   if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
   if (a.rb) meta.appendChild(el("span", "traduit", "flux reconstruit"));
+  var format = (DATA.formats || {})[a.s];
+  if (format) meta.appendChild(el("span", "traduit", format === "vidéo" ? "▶ vidéo" : "🎧 podcast"));
   if (a.tr) meta.appendChild(el("span", "traduit", "traduit automatiquement" + (a.tr === "en" ? " de l'anglais" : " du néerlandais")));
   corps.appendChild(meta);
   corps.appendChild(el("h2", null, a.t));

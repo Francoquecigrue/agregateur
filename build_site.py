@@ -18,7 +18,7 @@ from pathlib import Path
 import feedparser
 
 from collecte import TIMEOUT, USER_AGENT, access_level, clean_summary, image_url, published_ts
-from feeds import ALWAYS_PAYING, FEEDS, GROUPS, LANGUAGES, OBSERVATOIRE
+from feeds import ALWAYS_PAYING, FEEDS, FORMATS, GROUPS, HORS_FIL, LANGUAGES
 import medias
 from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
@@ -139,8 +139,8 @@ def collect():
     keep = {a["l"] for a in articles.values()}
     rcache = {k: v for k, v in rcache.items() if k in keep or v.get("vu", 0) > now - 7 * 86400}
     ordered = sorted(articles.values(), key=lambda a: a["d"], reverse=True)
-    observes = [a for a in ordered if a["s"] in OBSERVATOIRE]  # hors plafond, pour ne pas évincer les autres
-    ordered = [a for a in ordered if a["s"] not in OBSERVATOIRE]
+    observes = [a for a in ordered if a["s"] in HORS_FIL]  # hors plafond, pour ne pas évincer les autres
+    ordered = [a for a in ordered if a["s"] not in HORS_FIL]
     items = ordered[:MAX_ARTICLES]
     # les médias qui publient peu gardent au moins leurs derniers articles, même s'ils sont plus anciens
     kept, count = {a["l"] for a in items}, {}
@@ -157,7 +157,7 @@ def collect():
     return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
             "sources": list(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES])), "themes": themes,
             "groups": [{"name": n, "sources": m} for n, m in GROUPS],
-            "langues": LANGUAGES, "observatoire": OBSERVATOIRE,
+            "langues": LANGUAGES, "observatoire": HORS_FIL, "formats": FORMATS,
             "medias": medias.fiches(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES]))}
 
 
@@ -207,7 +207,7 @@ def main():
     cache = {**{k: v for k, v in cache.items() if k not in used}, **{k: cache[k] for k in used if k in cache}}
     cache = dict(list(cache.items())[-CACHE_MAX:])
     history = merge_history(load_published("historique.json", []), data["articles"], now)
-    suivis = [a for a in history if a["s"] not in OBSERVATOIRE]  # tendances sans l'observatoire
+    suivis = [a for a in history if a["s"] not in HORS_FIL]  # tendances sans observatoire, vidéos ni podcasts
     data["tendances"] = clusters(suivis, now - 36 * 3600, now)[:15]
     data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
     # mêmes tendances, calculées séparément pour chaque zone (thème de l'article)

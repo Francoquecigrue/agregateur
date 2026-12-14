@@ -72,6 +72,13 @@ M = {
     "Lundi matin": ("Revue autonome (sans actionnaire)", "Revue en ligne hebdomadaire née en 2014, gauche radicale et mouvements sociaux."),
     "Frustration": ("Média indépendant", "Magazine de critique sociale et de lutte des classes, animé par Nicolas Framont, gauche radicale."),
     "Regards": ("Société éditrice indépendante", "Revue et site de la gauche critique, fondés en 1995, historiquement proches du courant communiste refondateur."),
+    # --- Vérification, vidéos, podcasts ---
+    "Les Décodeurs": ("Groupe Le Monde", "Rubrique de vérification des faits du Monde, créée en 2014."),
+    "RTBF Faky": ("Service public (Fédération Wallonie-Bruxelles)", "Articles de fact-checking de la RTBF (rubrique « fact-checking », héritière de la plateforme Faky lancée en 2019)."),
+    "Blast (vidéos)": ("Société indépendante financée par les dons", "Chaîne YouTube de Blast, média vidéo d'investigation fondé en 2021 par Denis Robert, gauche."),
+    "Mediapart (vidéos)": ("Fonds pour une presse libre (structure à but non lucratif)", "Chaîne YouTube de Mediapart : émissions, entretiens et enquêtes filmées."),
+    "Affaires sensibles": ("Service public (Radio France, France Inter)", "Émission et podcast de Fabrice Drouelle qui raconte une affaire judiciaire, politique ou de société."),
+    "Les Pieds sur terre": ("Service public (Radio France, France Culture)", "Émission et podcast de reportages sans commentaire, produite par Sonia Kronlund depuis 2002."),
     # --- Observatoire Bolloré ---
     "CNews": ("Groupe Canal+ (contrôlé par Vincent Bolloré)", "Ancienne i>Télé, transformée après la grève de 2016 et la reprise par Bolloré. Chaîne d'opinion classée à droite et à l'extrême droite par de nombreux observateurs ; plusieurs fois sanctionnée par l'Arcom."),
     "Europe 1": ("Lagardère, groupe Bolloré (contrôlé depuis 2021)", "Radio généraliste fondée en 1955. Depuis 2021, ligne éditoriale rapprochée de CNews, programmes et chroniqueurs partagés."),
