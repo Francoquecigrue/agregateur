@@ -35,6 +35,7 @@
     /* souris : les puces passent à la ligne au lieu de défiler (pas de glissement au doigt) */
     @media (hover:hover) and (pointer:fine) { .puces { flex-wrap:wrap; overflow-x:visible; } }
     .puce { flex:none; font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
+    article.media img.vignette { cursor:pointer; }
     .lecteur { width:100%; aspect-ratio:16/9; border:0; border-radius:10px; margin-top:.5rem; }
     .lecteur-audio { width:100%; margin-top:.5rem; }
     .puce.exclu { text-decoration:line-through; color:var(--discret); border-style:dashed; }
@@ -392,6 +393,11 @@ function carte(a, une) {
   var yt = (DATA.formats || {})[a.s] === "vidéo" && /[?&]v=([\w-]{11})/.exec(a.l);
   if (yt || a.au) {
     var lire = el("button", "action", yt ? "▶ Regarder ici" : "🎧 Écouter ici");
+    var vignette = art.querySelector("img.vignette");
+    if (vignette) {  // toucher la miniature lance le lecteur, sans quitter la page
+      art.classList.add("media");
+      vignette.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); if (!zone.dataset.lecteur) lire.onclick(); });
+    }
     lire.onclick = function () {
       if (zone.dataset.lecteur) { zone.innerHTML = ""; delete zone.dataset.lecteur; return; }
       zone.innerHTML = ""; delete zone.dataset.fiche; zone.dataset.lecteur = "1";

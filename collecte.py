@@ -86,7 +86,8 @@ def image_url(entry):
     """Renvoie l'URL de l'image fournie par le flux (on ne copie pas le fichier)."""
     candidates = []
     for m in entry.get("media_content", []) or []:
-        if m.get("medium") in (None, "image") and not (m.get("type") or "image").startswith(("video", "audio")):
+        # seulement de vraies images (YouTube met ici l'adresse du lecteur, en application/x-shockwave-flash)
+        if m.get("medium") in (None, "image") and (m.get("type") or "image").startswith("image"):
             candidates.append(m.get("url"))
     for m in entry.get("media_thumbnail", []) or []:
         candidates.append(m.get("url"))
@@ -98,6 +99,9 @@ def image_url(entry):
     found = IMG_RE.search(entry.get("summary") or "")
     if found:
         candidates.append(html.unescape(found.group(1)))
+    vid = entry.get("yt_videoid")  # flux YouTube : miniature standard de la vidéo
+    if vid:
+        candidates.append(f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg")
     for url in candidates:
         if url and url.startswith(("https://", "http://")):
             return url.replace("http://", "https://", 1)
