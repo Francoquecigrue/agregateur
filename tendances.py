@@ -71,9 +71,13 @@ def clusters(articles, since, now=None, half_life=HALF_LIFE):
         toks.append(set(w[0] for w in ws))
     df = Counter(t for ts in toks for t in ts)
     n = len(recent)
-    rare = {t for t, c in df.items() if 2 <= c <= max(4, n // 25)}
     # nom propre : écrit avec une majuscule au milieu d'une phrase dans la plupart des cas
-    proper = {t for t in rare if capital[t] * 2 >= sum(originals[t].values())}
+    is_proper = lambda t: capital[t] * 2 >= sum(originals[t].values())
+    # mots « rares » : les mots courants sont ignorés, mais un nom propre très cité (Lisnard un jour de
+    # candidature) reste utile ; sans cette exception, les plus gros sujets disparaissaient.
+    rare = {t for t, c in df.items()
+            if 2 <= c <= max(4, n // 25) or (2 <= c <= max(8, n // 4) and is_proper(t))}
+    proper = {t for t in rare if is_proper(t)}
 
     index = defaultdict(list)
     for i, ts in enumerate(toks):

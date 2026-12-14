@@ -253,6 +253,8 @@ def main():
         par_source[a["s"]] = (n + (a["th"] == "Autres"), tot + 1)
     print("Autres par média :", ", ".join(f"{s} {n}/{t}" for s, (n, t) in sorted(par_source.items(), key=lambda x: -x[1][0]) if n))
     print(f"Historique : {len(history)} articles sur {data['historique_jours']} jours")
+    for z, v in data["zones"].items():
+        print(f"  {z} :", " / ".join(" · ".join(c["label"]) + f" ({c['sources']})" for c in v["jour"][:12]))
     print("Tendances par zone :", ", ".join(f"{z} {len(v['jour'])}/{len(v['semaine'])}" for z, v in data["zones"].items()))
     for name in ("tendances", "semaine"):
         print(f"{name} : {len(data[name])} sujets")
