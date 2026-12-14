@@ -79,6 +79,10 @@ M = {
     "Mediapart (vidéos)": ("Fonds pour une presse libre (structure à but non lucratif)", "Chaîne YouTube de Mediapart : émissions, entretiens et enquêtes filmées."),
     "Affaires sensibles": ("Service public (Radio France, France Inter)", "Émission et podcast de Fabrice Drouelle qui raconte une affaire judiciaire, politique ou de société."),
     "Les Pieds sur terre": ("Service public (Radio France, France Culture)", "Émission et podcast de reportages sans commentaire, produite par Sonia Kronlund depuis 2002."),
+    "LSD, la série documentaire": ("Service public (Radio France, France Culture)", "Série documentaire de France Culture : chaque semaine, un sujet en quatre épisodes."),
+    "Le Code a changé": ("Service public (Radio France, France Inter)", "Podcast de Xavier de La Porte sur le numérique et ses effets sur nos vies."),
+    "Une invention sans avenir": ("Production indépendante (Sans Avenir Productions)", "Podcast de cinéma de Raphaël Jaudon et Robin Cauche, lecture politique des films, y compris des classiques."),
+    "Parasite": ("Podcast indépendant", "Podcast de critique de l'actualité du cinéma animé par Sacha Béhar avec des critiques de plusieurs rédactions."),
     # --- Observatoire Bolloré ---
     "CNews": ("Groupe Canal+ (contrôlé par Vincent Bolloré)", "Ancienne i>Télé, transformée après la grève de 2016 et la reprise par Bolloré. Chaîne d'opinion classée à droite et à l'extrême droite par de nombreux observateurs ; plusieurs fois sanctionnée par l'Arcom."),
     "Europe 1": ("Lagardère, groupe Bolloré (contrôlé depuis 2021)", "Radio généraliste fondée en 1955. Depuis 2021, ligne éditoriale rapprochée de CNews, programmes et chroniqueurs partagés."),

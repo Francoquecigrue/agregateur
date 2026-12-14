@@ -35,6 +35,8 @@
     /* souris : les puces passent à la ligne au lieu de défiler (pas de glissement au doigt) */
     @media (hover:hover) and (pointer:fine) { .puces { flex-wrap:wrap; overflow-x:visible; } }
     .puce { flex:none; font:inherit; font-size:.85rem; padding:.35rem .8rem; border:1px solid var(--ligne); border-radius:999px; background:transparent; color:inherit; }
+    .lecteur { width:100%; aspect-ratio:16/9; border:0; border-radius:10px; margin-top:.5rem; }
+    .lecteur-audio { width:100%; margin-top:.5rem; }
     .puce.exclu { text-decoration:line-through; color:var(--discret); border-style:dashed; }
     .puce[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
     .jour { font-size:.75rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--discret); margin:1.4rem 0 .2rem; }
@@ -299,7 +301,7 @@ function nouvelleListe() {
 }
 
 function panneauListes(a, art, zone) {
-  if (zone.dataset.fiche) { zone.innerHTML = ""; delete zone.dataset.fiche; }
+  if (zone.dataset.fiche || zone.dataset.lecteur) { zone.innerHTML = ""; delete zone.dataset.fiche; delete zone.dataset.lecteur; }
   if (zone.firstChild) { zone.innerHTML = ""; return; }
   var p = el("div", "panneau");
   Object.keys(listes).forEach(function (n) {
@@ -386,12 +388,33 @@ function carte(a, une) {
     };
     actions.appendChild(orig);
   }
+  // lecteurs intégrés : YouTube en mode sans cookie, audio des podcasts
+  var yt = (DATA.formats || {})[a.s] === "vidéo" && /[?&]v=([\w-]{11})/.exec(a.l);
+  if (yt || a.au) {
+    var lire = el("button", "action", yt ? "▶ Regarder ici" : "🎧 Écouter ici");
+    lire.onclick = function () {
+      if (zone.dataset.lecteur) { zone.innerHTML = ""; delete zone.dataset.lecteur; return; }
+      zone.innerHTML = ""; delete zone.dataset.fiche; zone.dataset.lecteur = "1";
+      if (yt) {
+        var f = el("iframe", "lecteur");
+        f.src = "https://www.youtube-nocookie.com/embed/" + yt[1] + "?autoplay=1&rel=0";
+        f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true;
+        f.referrerPolicy = "strict-origin-when-cross-origin"; f.title = a.t;
+        zone.appendChild(f);
+      } else {
+        var au = el("audio", "lecteur-audio"); au.controls = true; au.autoplay = true; au.preload = "none"; au.src = a.au;
+        zone.appendChild(au);
+      }
+      lus[a.l] = Math.floor(Date.now() / 1000); store.set("lus", lus); art.classList.add("lu");
+    };
+    actions.appendChild(lire);
+  }
   var fiche = (DATA.medias || {})[a.s];
   if (fiche) {
     var qui = el("button", "action", "ⓘ Qui détient " + a.s + " ?");
     qui.onclick = function () {
       if (zone.dataset.fiche) { zone.innerHTML = ""; delete zone.dataset.fiche; return; }
-      zone.innerHTML = ""; zone.dataset.fiche = "1";
+      zone.innerHTML = ""; delete zone.dataset.lecteur; zone.dataset.fiche = "1";
       var p = el("div", "panneau fiche");
       p.appendChild(el("strong", null, a.s));
       p.appendChild(el("div", null, "Propriétaire : " + fiche.p));
@@ -416,9 +439,9 @@ function carte(a, une) {
   return art;
 }
 
-function resultatsAlertes() {
+function resultatsAlertes(seul) {
   if (!alertes.length) return [];
-  var mots = alertes.map(norm);
+  var mots = (seul ? [seul] : alertes).map(norm);
   var obs = DATA.observatoire || [];
   return DATA.articles.filter(function (a) {
     if (obs.indexOf(a.s) >= 0) return false;
@@ -427,24 +450,35 @@ function resultatsAlertes() {
   });
 }
 
+var alerteChoisie = store.get("alerteChoisie", ""), alertesDepuis = null;
 function vueAlertes(main) {
-  main.appendChild(el("p", "discret", "Les articles qui contiennent un de tes mots-clés apparaissent ici. Les mots-clés restent sur cet appareil."));
-  var mots = el("div", "mots");
+  main.appendChild(el("p", "discret", "Chaque mot-clé se consulte à part ; « Toutes » les réunit. Les mots-clés restent sur cet appareil."));
+  if (alerteChoisie && alertes.indexOf(alerteChoisie) < 0) alerteChoisie = "";
+  if (alertesDepuis === null) alertesDepuis = alertesVues;  // « nouveau » = depuis la visite précédente
+  var dernier = alertesDepuis;
+  function choisir(m) { alerteChoisie = m; store.set("alerteChoisie", m); liste(); }
+  var mots = el("div", "puces");
+  mots.appendChild(puce("Toutes", !alerteChoisie, function () { choisir(""); }));
   alertes.forEach(function (m) {
-    mots.appendChild(puce(m + " ✕", true, function () { alertes = alertes.filter(function (x) { return x !== m; }); store.set("alertes", alertes); maj(); }));
+    var nouv = resultatsAlertes(m).filter(function (a) { return a.d > dernier; }).length;
+    mots.appendChild(puce(m + (nouv ? " · " + nouv : ""), alerteChoisie === m, function () { choisir(m); }));
   });
   mots.appendChild(puce("+ Ajouter un mot-clé", false, function () {
     var m = (prompt("Mot-clé à suivre (ex. : nucléaire, Bruxelles, Gaza)") || "").trim();
-    if (m && alertes.indexOf(m) < 0) { alertes.push(m); store.set("alertes", alertes); maj(); }
+    if (m && alertes.indexOf(m) < 0) { alertes.push(m); store.set("alertes", alertes); alerteChoisie = m; store.set("alerteChoisie", m); maj(); }
+  }));
+  if (alerteChoisie) mots.appendChild(puce("Supprimer « " + alerteChoisie + " »", false, function () {
+    if (!confirm("Supprimer l'alerte « " + alerteChoisie + " » ?")) return;
+    alertes = alertes.filter(function (x) { return x !== alerteChoisie; }); store.set("alertes", alertes); choisir(""); maj();
   }));
   main.appendChild(mots);
-  var res = resultatsAlertes(), dernier = alertesVues;
+  var res = resultatsAlertes(alerteChoisie);
   res.forEach(function (a) {
     var c = carte(a, false);
     if (a.d > dernier) c.querySelector(".meta").appendChild(el("span", "nouveau", "nouveau"));
     main.appendChild(c);
   });
-  if (alertes.length && !res.length) main.appendChild(el("p", "discret", "Aucun article pour ces mots-clés en ce moment."));
+  if (alertes.length && !res.length) main.appendChild(el("p", "discret", "Aucun article pour " + (alerteChoisie ? "« " + alerteChoisie + " »" : "ces mots-clés") + " en ce moment."));
   alertesVues = Math.floor(Date.now() / 1000); store.set("alertesVues", alertesVues);
 }
 

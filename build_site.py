@@ -127,6 +127,11 @@ def collect():
                 "s": source, "c": section, "a": access, "d": published_ts(e) or now,
                 "i": image_url(e), "th": theme(section, tags_of(e), source, link),
             }
+            if FORMATS.get(source) == "podcast":  # fichier audio de l'épisode, pour le lecteur intégré
+                audio = next((l.get("href") for l in e.get("links", []) if l.get("rel") == "enclosure"
+                              and (l.get("type") or "").startswith("audio")), None)
+                if audio and audio.startswith("https://"):
+                    articles[link]["au"] = audio
     # médias sans flux RSS : flux reconstruit à partir des métadonnées publiques des pages
     rcache = load_published("reconstruit.json", {})
     for name, section, url, pattern in reconstruit.SITES:

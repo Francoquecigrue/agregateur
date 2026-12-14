@@ -12,6 +12,10 @@ FEEDS = [
     ("Mediapart (vidéos)", "Vidéo", "https://www.youtube.com/feeds/videos.xml?channel_id=UCdnaDhU-LDQrIEEmSIfq0-Q"),
     ("Affaires sensibles", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_0b91efaf-26e6-11e4-907f-782bcb6744eb.xml"),
     ("Les Pieds sur terre", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_14303c46-3c2f-486f-a063-fadf9719bff3.xml"),
+    ("LSD, la série documentaire", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_fb8db8c6-20b0-4189-977e-07f112c3de79.xml"),
+    ("Le Code a changé", "Podcast", "https://radiofrance-podcast.net/podcast09/podcast_3957c833-0b28-4314-8427-2a1d1e103381.xml"),
+    ("Une invention sans avenir", "Cinéma", "https://feeds.acast.com/public/shows/60adfcede5902e0012012734"),
+    ("Parasite", "Cinéma", "https://anchor.fm/s/f38a04dc/podcast/rss"),
     # La Libre Belgique — liste officielle : https://www.lalibre.be/rss/about/
     ("La Libre", "Belgique", "https://www.lalibre.be/arc/outboundfeeds/rss/section/belgique/?outputType=xml"),
     ("La Libre", "International", "https://www.lalibre.be/arc/outboundfeeds/rss/section/international/?outputType=xml"),
@@ -131,7 +135,8 @@ FEEDS = [
 # Médias du groupe Bolloré, suivis à part : absents du fil général, des alertes et des tendances.
 OBSERVATOIRE = ["CNews", "Europe 1", "JDD", "Capital", "Front populaire"]
 VIDEOS = ["Blast (vidéos)", "Mediapart (vidéos)"]
-PODCASTS = ["Affaires sensibles", "Les Pieds sur terre"]
+PODCASTS = ["Affaires sensibles", "Les Pieds sur terre", "LSD, la série documentaire", "Le Code a changé",
+            "Une invention sans avenir", "Parasite"]
 HORS_FIL = OBSERVATOIRE + VIDEOS + PODCASTS  # absents du fil « Tout », des alertes et des tendances
 FORMATS = {**{s: "vidéo" for s in VIDEOS}, **{s: "podcast" for s in PODCASTS}}
 
