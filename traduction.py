@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import re
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -75,6 +76,7 @@ def _run(src, dst, texts):
 
 
 NLLB_DIR = MODELS_DIR / "nllb"   # NLLB-200 1.3B (Meta), converti pour CTranslate2 par le workflow
+NLLB_BUDGET = 240  # secondes de NLLB au plus par collecte
 NLLB_CODES = {"nl": "nld_Latn", "en": "eng_Latn", "fr": "fra_Latn"}
 
 
@@ -129,10 +131,17 @@ def translate_texts(texts, cache, src="nl"):
         english = dict(zip(pieces, _run(src, "en", pieces))) if src != "en" else {p: p for p in pieces}
         french = dict(zip(pieces, _run("en", "fr", [english[p] for p in pieces])))
         if src == "nl" and nllb_available():
-            # NLLB traduit mieux, mais il lui arrive d'omettre un morceau : dans ce cas, on garde Argos
-            for p, fr in zip(pieces, _run_nllb(src, pieces)):
-                if len(fr) >= 0.7 * len(french[p]):
-                    french[p] = fr
+            # NLLB traduit mieux, mais il lui arrive d'omettre un morceau : dans ce cas, on garde Argos.
+            # Budget de temps par collecte : le reste garde la traduction Argos.
+            start = time.time()
+            for i in range(0, len(pieces), 16):
+                if time.time() - start > NLLB_BUDGET:
+                    print(f"NLLB : budget atteint, {len(pieces) - i} morceaux laissés à Argos")
+                    break
+                lot = pieces[i:i + 16]
+                for p, fr in zip(lot, _run_nllb(src, lot)):
+                    if len(fr) >= 0.7 * len(french[p]):
+                        french[p] = fr
         for t in todo:
             q = straight_quotes(t)
             cache[key(t)] = _join(q, [french[s] for s in _sentences(q)])
