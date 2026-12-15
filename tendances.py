@@ -5,6 +5,7 @@ Deux articles de médias différents sont reliés s'ils partagent au moins deux 
 rares. Un sujet devient une « tendance » s'il est couvert par au moins MIN_SOURCES médias.
 """
 
+import math
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -12,6 +13,8 @@ from collections import Counter, defaultdict
 MIN_SOURCES = 3
 MIN_SHARED = 2       # mots rares en commun pour relier deux articles
 MAX_CLUSTER = 120
+MAX_ARTICLES = 16    # articles gardés par tendance (12 affichés, le reste sert au filtre par mot)
+MAX_TERMES = 15      # taille du nuage de mots clés
 HALF_LIFE = 12 * 3600  # un sujet perd la moitié de son poids toutes les 12 h
 
 STOP = set("""
@@ -30,6 +33,16 @@ janvier fevrier mars avril mai juin juillet aout septembre octobre novembre dece
 suivez minute info infos podcast replay edition breaking update updates news
 voor niet naar over door maar ook zijn heeft hebben wordt worden werd deze dit die dat wat
 waar hoe wie meer veel geen want toch weer zich haar hun onze jaar jaren eerste nieuwe
+""".split())
+
+
+# mots trop vagues pour un nuage, en plus des mots vides
+STOP_NUAGE = set("""
+plusieurs lors notamment selon aupres cependant pendant ainsi encore depuis toujours apres avant
+sujet sujets question questions article articles lire aussi selon contre entre autre autres
+personne personnes partie parti cours point points place temps heure heures fois chose choses
+francais francaise belge belges monde pays france belgique etat etats gens part
+mardi mercredi soir matin nuit week-end weekend midi
 """.split())
 
 
@@ -56,7 +69,102 @@ def words(text):
     return out
 
 
-def clusters(articles, since, now=None, half_life=HALF_LIFE):
+def spans(text):
+    """Mots significatifs avec leur position et leur place dans le texte, pour former des expressions."""
+    out = []
+    for pos, m in enumerate(WORD.finditer(text or "")):
+        raw = re.split(r"['’]", m.group())[-1].strip("-")
+        norm = plain(raw)
+        if len(norm) < 4 or norm in STOP or norm in STOP_NUAGE or norm.isdigit():
+            continue
+        if len(norm) > 5 and norm.endswith(("s", "x")):
+            norm = norm[:-1]
+        start = m.start() + m.group().rfind(raw)
+        out.append((pos, norm, start, start + len(raw), raw))
+    return out
+
+
+def termes(text):
+    """Termes d'un texte : mots seuls et expressions de deux mots (« réforme des retraites »)."""
+    ws = spans(text)
+    out = {}
+    for w in ws:
+        out.setdefault(w[1], (w[4], w[0] == 0))
+    for a, b in zip(ws, ws[1:]):
+        # deux mots significatifs voisins, au plus un mot vide entre eux (« des », « de la »)
+        between = text[a[3]:b[2]]
+        if b[0] - a[0] <= 3 and not re.search(r"[.,;:!?«»\"()|–—]", between):
+            out.setdefault(a[1] + " " + b[1], (text[a[2]:b[3]], a[0] == 0))
+    return out
+
+
+def hausse_globale(articles, now):
+    """Termes plus cités dans les titres des dernières 24 h que dans ceux des 24 h d'avant."""
+    cur, prev = Counter(), Counter()
+    for a in articles:
+        age = now - a["d"]
+        if 0 <= age < 2 * 86400:
+            (cur if age < 86400 else prev).update(termes(a["t"]).keys())
+    return {t for t, c in cur.items() if c >= 3 and c >= 2 * prev[t] + 1}
+
+
+def nuage(items, resumes, df_global, n_global, montent):
+    """Nuage compact d'une tendance : 10 à 15 termes pondérés par leur spécificité.
+
+    Renvoie (termes, index par article) ; chaque terme = [texte, poids 1-4, en hausse 0/1].
+    """
+    par_article, forms, sources = [], defaultdict(Counter), defaultdict(set)
+    for a in items:
+        ts = termes(a["t"])
+        for k, v in termes((resumes or {}).get(a["l"], "")).items():
+            ts.setdefault(k, v)
+        par_article.append(set(ts))
+        for k, (v, debut) in ts.items():
+            # la majuscule d'un début de titre ne dit rien : ces formes comptent moins
+            forms[k][v] += 1 if debut else 3
+            sources[k].add(a["s"])
+    cdf = Counter(k for ts in par_article for k in ts)
+    def score(k):
+        idf = math.log((n_global + 1) / (df_global.get(k, 0) + 1)) + 1
+        return cdf[k] * len(sources[k]) ** 0.5 * idf
+    # une expression doit revenir dans au moins deux articles de deux médias
+    candidats = {k for k, c in cdf.items() if c >= 2 and len(sources[k]) >= 2}
+    expr = {k for k in candidats if " " in k}
+    # un mot seul n'apporte rien s'il apparaît presque toujours dans une expression déjà retenue
+    for k in list(candidats - expr):
+        dans = max((cdf[e] for e in expr if k in e.split()), default=0)
+        if dans and cdf[k] - dans < 2:
+            candidats.discard(k)
+    # « Zelensky à Bruxelles » n'apporte rien si « Zelensky » et « Bruxelles » sont déjà là
+    seuls = candidats - expr
+    candidats = {k for k in candidats if " " not in k or not set(k.split()) <= seuls}
+    # deux expressions qui se chevauchent (« réforme retraite », « retraite gouvernement ») : garder la plus forte
+    choisis = []
+    for k in sorted(candidats, key=score, reverse=True):
+        if " " in k and any(" " in c and set(k.split()) & set(c.split()) and cdf[c] >= cdf[k] for c in choisis):
+            continue
+        choisis.append(k)
+        if len(choisis) >= MAX_TERMES:
+            break
+    if not choisis:
+        return [], [[] for _ in items]
+    top = score(choisis[0])
+    out = []
+    for k in choisis:
+        # formes regroupées sans tenir compte de la casse, puis la plus fréquente du groupe
+        groupes = defaultdict(Counter)
+        for f, c in forms[k].items():
+            groupes[f.lower()][f] += c
+        meilleur = max(groupes.values(), key=lambda g: sum(g.values()))
+        txt = meilleur.most_common(1)[0][0]
+        r = score(k) / top
+        poids = 4 if r >= 0.8 else 3 if r >= 0.55 else 2 if r >= 0.35 else 1
+        out.append([txt, poids, int(k in montent)])
+    index = [[i for i, k in enumerate(choisis) if k in ts] for ts in par_article]
+    return out, index
+
+
+def clusters(articles, since, now=None, half_life=HALF_LIFE, resumes=None):
     now = now or max((a["d"] for a in articles), default=0)
     recent = [a for a in articles if a["d"] >= since]
     if not recent:
@@ -78,6 +186,10 @@ def clusters(articles, since, now=None, half_life=HALF_LIFE):
     rare = {t for t, c in df.items()
             if 2 <= c <= max(4, n // 25) or (2 <= c <= max(8, n // 4) and is_proper(t))}
     proper = {t for t in rare if is_proper(t)}
+
+    # pour les nuages : fréquence de chaque terme sur toute la période, et termes en hausse depuis la veille
+    df_global = Counter(k for a in recent for k in set(termes(a["t"])) | set(termes((resumes or {}).get(a["l"], ""))))
+    montent = hausse_globale(articles, now)
 
     index = defaultdict(list)
     for i, ts in enumerate(toks):
@@ -124,6 +236,13 @@ def clusters(articles, since, now=None, half_life=HALF_LIFE):
         items = sorted((recent[i] for i in ids), key=lambda a: a["d"], reverse=True)
         newest = max(recent[i]["d"] for i in ids)
         latest_hours = sum(1 for i in ids if recent[i]["d"] >= newest - 3 * 3600)
+        mots, par_article = nuage(items, resumes, df_global, n, montent)
+        gardes = []
+        for a, ks in list(zip(items, par_article))[:MAX_ARTICLES]:
+            g = {k: a.get(k) for k in ("l", "t", "s", "d", "i", "a")}
+            if ks:
+                g["k"] = ks
+            gardes.append(g)
         result.append({
             "label": label,
             "sources": len(sources),
@@ -131,7 +250,8 @@ def clusters(articles, since, now=None, half_life=HALF_LIFE):
             "score": len(sources) * 0.5 ** ((now - newest) / half_life),
             "n": count,
             "d": items[0]["d"],
-            "articles": [{k: a.get(k) for k in ("l", "t", "s", "d", "i", "a")} for a in items[:12]],
+            "mots": mots,
+            "articles": gardes,
         })
     result.sort(key=lambda c: (c["score"], c["n"]), reverse=True)
     for c in result:

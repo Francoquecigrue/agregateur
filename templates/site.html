@@ -14,9 +14,9 @@
   <meta name="mobile-web-app-capable" content="yes">
   <title>Actualités</title>
   <style>
-    :root { --texte:#1f2328; --discret:#6b7280; --ligne:#e5e7eb; --fond:#fafaf9; --badge:#92400e; --badge-fond:#fef3c7; --actif:#1f2328; --actif-texte:#fff; }
+    :root { --texte:#1f2328; --discret:#6b7280; --ligne:#e5e7eb; --fond:#fafaf9; --badge:#92400e; --badge-fond:#fef3c7; --actif:#1f2328; --actif-texte:#fff; --hausse:#c2410c; }
     @media (prefers-color-scheme: dark) {
-      :root { --texte:#e5e7eb; --discret:#9ca3af; --ligne:#2d3139; --fond:#16181c; --badge:#fcd34d; --badge-fond:#3a2f12; --actif:#e5e7eb; --actif-texte:#16181c; }
+      :root { --texte:#e5e7eb; --discret:#9ca3af; --ligne:#2d3139; --fond:#16181c; --badge:#fcd34d; --badge-fond:#3a2f12; --actif:#e5e7eb; --actif-texte:#16181c; --hausse:#fb923c; }
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body { margin:0 auto; max-width:46rem; padding:0 1rem 4rem; font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--texte); background:var(--fond); }
@@ -75,6 +75,16 @@
     .tendance ul { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
     .tendance li a { color:inherit; text-decoration:none; font-size:.92rem; }
     .tendance li .meta { display:inline-flex; margin-right:.35rem; }
+    .nuage { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 .35rem; margin:-.1rem 0 .6rem; }
+    .terme { font:inherit; line-height:1.25; padding:.2rem .3rem; border:0; border-radius:6px; background:transparent; color:var(--texte); cursor:pointer; }
+    .terme.p1 { font-size:.8rem; color:var(--discret); }
+    .terme.p2 { font-size:.9rem; }
+    .terme.p3 { font-size:1rem; font-weight:500; }
+    .terme.p4 { font-size:1.15rem; font-weight:650; }
+    .terme.hausse { color:var(--hausse); }
+    .terme.hausse::after { content:"↑"; font-size:.75em; margin-left:.1em; }
+    .terme[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); }
+    .filtre-terme { font-size:.8rem; color:var(--discret); margin:0 0 .45rem; }
     .mots { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; }
     .note { margin:.5rem 0 0; padding:.45rem .65rem; border-left:3px solid var(--badge); background:var(--badge-fond); color:var(--texte); font-size:.88rem; border-radius:0 6px 6px 0; white-space:pre-wrap; }
     .panneau textarea { font:inherit; font-size:.88rem; width:100%; min-height:4.5rem; padding:.4rem .5rem; border:1px solid var(--ligne); border-radius:8px; background:transparent; color:inherit; }
@@ -505,21 +515,48 @@ function vueTendances(main) {
   main.appendChild(el("p", "discret", periode === "jour"
     ? "Les sujets couverts par plusieurs médias depuis hier, du plus repris au moins repris."
     : "Le résumé de la semaine : les sujets les plus repris sur " + (DATA.historique_jours || 0) + " jours d'historique."));
+  if (sujets.some(function (c) { return c.mots && c.mots.length; }))
+    main.appendChild(el("p", "discret", "Mots clés : plus c'est gros, plus c'est repris ; en orange ↑, en hausse depuis hier. Toucher un mot montre les articles qui en parlent."));
   sujets.forEach(function (c) {
     var bloc = el("section", "tendance");
     var img = c.articles.filter(function (a) { return a.i; })[0];
     if (img) { var im = el("img", "vignette"); im.src = img.i; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.onerror = function () { im.remove(); }; bloc.appendChild(im); }
     bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
     bloc.appendChild(el("h2", null, c.label.join(" · ")));
-    var ul = el("ul");
-    c.articles.forEach(function (a) {
+    var ul = el("ul"), info = el("p", "filtre-terme"), choisi = -1, boutons = [];
+    function remplir() {
+      ul.innerHTML = "";
+      var arts = choisi < 0 ? c.articles.slice(0, 12)
+        : c.articles.filter(function (a) { return (a.k || []).indexOf(choisi) >= 0; });
+      info.hidden = choisi < 0;
+      if (choisi >= 0) info.textContent = arts.length + (arts.length > 1 ? " articles parlent" : " article parle") + " de « " + c.mots[choisi][0] + " ». Toucher à nouveau pour tout revoir.";
+      arts.forEach(article);
+    }
+    if (c.mots && c.mots.length) {
+      var nu = el("div", "nuage");
+      c.mots.forEach(function (m, i) {
+        var b = el("button", "terme p" + m[1] + (m[2] ? " hausse" : ""), m[0]);
+        b.type = "button"; b.setAttribute("aria-pressed", "false");
+        if (m[2]) b.title = "En hausse depuis hier";
+        b.onclick = function () {
+          choisi = choisi === i ? -1 : i;
+          boutons.forEach(function (x, j) { x.setAttribute("aria-pressed", String(j === choisi)); });
+          remplir();
+        };
+        boutons.push(b); nu.appendChild(b);
+      });
+      bloc.appendChild(nu);
+    }
+    bloc.appendChild(info);
+    function article(a) {
       var li = el("li"), m = el("span", "meta");
       var p = el("span", "pastille"); p.style.background = COULEURS[a.s] || "var(--discret)";
       m.appendChild(p); m.appendChild(el("span", "source", a.s));
       if (a.a && a.a !== "free") m.appendChild(el("span", "badge", a.a === "paying" ? "payant" : "compte"));
       var l = el("a", null, a.t); l.href = a.l; l.target = "_blank"; l.rel = "noopener noreferrer";
       li.appendChild(m); li.appendChild(l); ul.appendChild(li);
-    });
+    }
+    remplir();
     bloc.appendChild(ul);
     main.appendChild(bloc);
   });

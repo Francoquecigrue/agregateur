@@ -213,8 +213,9 @@ def main():
     cache = dict(list(cache.items())[-CACHE_MAX:])
     history = merge_history(load_published("historique.json", []), data["articles"], now)
     suivis = [a for a in history if a["s"] not in HORS_FIL]  # tendances sans observatoire, vidéos ni podcasts
-    data["tendances"] = clusters(suivis, now - 36 * 3600, now)[:15]
-    data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:15]
+    resumes = {a["l"]: a.get("r") or "" for a in data["articles"]}  # l'historique ne garde pas les résumés
+    data["tendances"] = clusters(suivis, now - 36 * 3600, now, resumes=resumes)[:15]
+    data["semaine"] = clusters(suivis, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400, resumes=resumes)[:15]
     # mêmes tendances, calculées séparément pour chaque zone (thème de l'article)
     data["zones"] = {}
     # zone = thème de l'article, ou origine du média quand l'article ne parle pas d'un autre pays
@@ -224,8 +225,8 @@ def main():
         autres = {"Monde", "Belgique", "France"} - {zone}
         z = [a for a in suivis if a.get("th") == zone
              or (a["s"] in origine.get(zone, ()) and a.get("th") not in autres)]
-        data["zones"][zone] = {"jour": clusters(z, now - 36 * 3600, now)[:12],
-                               "semaine": clusters(z, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400)[:12]}
+        data["zones"][zone] = {"jour": clusters(z, now - 36 * 3600, now, resumes=resumes)[:12],
+                               "semaine": clusters(z, now - HISTORY_DAYS * 86400, now, half_life=4 * 86400, resumes=resumes)[:12]}
     data["historique_jours"] = min(HISTORY_DAYS, round((now - min(a["d"] for a in history)) / 86400, 1)) if history else 0
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
@@ -265,6 +266,7 @@ def main():
         print(f"{name} : {len(data[name])} sujets")
         for c in data[name][:8]:
             print(f"  [{c['sources']} médias, {c['n']} art.] {' · '.join(c['label'])} — {c['articles'][0]['t'][:70]}")
+            print("     nuage :", ", ".join(m[0] + "↑" * m[2] + f"({m[1]})" for m in c["mots"]))
     for e in data["errors"]:
         print(f"  ERREUR {e['source']} / {e['section']} : {e['message']}")
 
