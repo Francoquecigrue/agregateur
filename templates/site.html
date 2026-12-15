@@ -75,14 +75,17 @@
     .tendance ul { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
     .tendance li a { color:inherit; text-decoration:none; font-size:.92rem; }
     .tendance li .meta { display:inline-flex; margin-right:.35rem; }
-    .nuage { display:flex; flex-wrap:wrap; align-items:baseline; gap:0 .35rem; margin:-.1rem 0 .6rem; }
-    .terme { font:inherit; line-height:1.25; padding:.2rem .3rem; border:0; border-radius:6px; background:transparent; color:var(--texte); cursor:pointer; }
-    .terme.p1 { font-size:.8rem; color:var(--discret); }
-    .terme.p2 { font-size:.9rem; }
-    .terme.p3 { font-size:1rem; font-weight:500; }
-    .terme.p4 { font-size:1.15rem; font-weight:650; }
+    .tendance.nuage-vue { padding:1.2rem 0; }
+    .tendance.nuage-vue h2 { font-size:.95rem; font-weight:600; color:var(--discret); margin:.1rem 0 .3rem; }
+    .nuage { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.15rem .55rem; padding:.6rem .2rem .8rem; }
+    .terme { font:inherit; line-height:1.1; padding:.2rem .3rem; border:0; border-radius:8px; background:transparent; color:var(--texte); cursor:pointer; overflow-wrap:anywhere; }
+    .terme.p1 { font-size:.85rem; color:var(--discret); }
+    .terme.p2 { font-size:1rem; }
+    .terme.p3 { font-size:1.25rem; font-weight:500; }
+    .terme.p4 { font-size:1.55rem; font-weight:600; letter-spacing:-.01em; }
+    .terme.p5 { font-size:1.9rem; font-weight:700; letter-spacing:-.02em; }
     .terme.hausse { color:var(--hausse); }
-    .terme.hausse::after { content:"↑"; font-size:.75em; margin-left:.1em; }
+    .terme.hausse::after { content:"↑"; font-size:.7em; margin-left:.1em; }
     .terme[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); }
     .filtre-terme { font-size:.8rem; color:var(--discret); margin:0 0 .45rem; }
     .mots { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; }
@@ -499,10 +502,65 @@ function vueAlertes(main) {
 }
 
 var zone = store.get("zone", "");
+var forme = store.get("formeTendances", "liste");
+function ligneTendance(a) {
+  var li = el("li"), m = el("span", "meta");
+  var p = el("span", "pastille"); p.style.background = COULEURS[a.s] || "var(--discret)";
+  m.appendChild(p); m.appendChild(el("span", "source", a.s));
+  if (a.a && a.a !== "free") m.appendChild(el("span", "badge", a.a === "paying" ? "payant" : "compte"));
+  var l = el("a", null, a.t); l.href = a.l; l.target = "_blank"; l.rel = "noopener noreferrer";
+  li.appendChild(m); li.appendChild(l);
+  return li;
+}
+function blocListe(c) {
+  var bloc = el("section", "tendance");
+  var img = c.articles.filter(function (a) { return a.i; })[0];
+  if (img) { var im = el("img", "vignette"); im.src = img.i; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.onerror = function () { im.remove(); }; bloc.appendChild(im); }
+  bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
+  bloc.appendChild(el("h2", null, c.label.join(" · ")));
+  var ul = el("ul");
+  c.articles.slice(0, 12).forEach(function (a) { ul.appendChild(ligneTendance(a)); });
+  bloc.appendChild(ul);
+  return bloc;
+}
+function blocNuage(c) {
+  var bloc = el("section", "tendance nuage-vue");
+  bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
+  bloc.appendChild(el("h2", null, c.label.join(" · ")));
+  var mots = (c.mots || []).map(function (m, i) { return { m: m, i: i }; });
+  // les plus gros au centre, les plus petits sur les bords
+  var ordre = [];
+  mots.forEach(function (x, j) { if (j % 2) ordre.unshift(x); else ordre.push(x); });
+  var nu = el("div", "nuage"), info = el("p", "filtre-terme"), ul = el("ul"), choisi = -1, boutons = [];
+  info.hidden = true;
+  ordre.forEach(function (x) {
+    var b = el("button", "terme p" + x.m[1] + (x.m[2] ? " hausse" : ""), x.m[0]);
+    b.type = "button"; b.setAttribute("aria-pressed", "false");
+    if (x.m[2]) b.title = "En hausse depuis hier";
+    b.onclick = function () {
+      choisi = choisi === x.i ? -1 : x.i;
+      boutons.forEach(function (y) { y.b.setAttribute("aria-pressed", String(y.i === choisi)); });
+      ul.innerHTML = "";
+      info.hidden = choisi < 0;
+      if (choisi < 0) return;
+      var arts = c.articles.filter(function (a) { return (a.k || []).indexOf(choisi) >= 0; });
+      info.textContent = arts.length + (arts.length > 1 ? " articles parlent" : " article parle") + " de « " + x.m[0] + " ». Toucher à nouveau pour fermer.";
+      arts.forEach(function (a) { ul.appendChild(ligneTendance(a)); });
+    };
+    boutons.push({ b: b, i: x.i }); nu.appendChild(b);
+  });
+  if (!mots.length) nu.appendChild(el("span", "discret", "Pas assez de mots en commun pour ce sujet."));
+  bloc.appendChild(nu); bloc.appendChild(info); bloc.appendChild(ul);
+  return bloc;
+}
 function vueTendances(main) {
   var pj = puce("Aujourd'hui", periode === "jour", function () { periode = "jour"; liste(); });
   var ps = puce("7 derniers jours", periode === "semaine", function () { periode = "semaine"; liste(); });
-  var r = el("div", "puces"); r.appendChild(pj); r.appendChild(ps); main.appendChild(r);
+  var r = el("div", "puces"); r.appendChild(pj); r.appendChild(ps);
+  r.appendChild(el("span", "sep"));
+  r.appendChild(puce("Liste", forme === "liste", function () { forme = "liste"; store.set("formeTendances", forme); liste(); }));
+  r.appendChild(puce("Nuage", forme === "nuage", function () { forme = "nuage"; store.set("formeTendances", forme); liste(); }));
+  main.appendChild(r);
   var zones = DATA.zones || {};
   if (zone && !zones[zone]) zone = "";
   var rz = el("div", "puces");
@@ -515,51 +573,8 @@ function vueTendances(main) {
   main.appendChild(el("p", "discret", periode === "jour"
     ? "Les sujets couverts par plusieurs médias depuis hier, du plus repris au moins repris."
     : "Le résumé de la semaine : les sujets les plus repris sur " + (DATA.historique_jours || 0) + " jours d'historique."));
-  if (sujets.some(function (c) { return c.mots && c.mots.length; }))
-    main.appendChild(el("p", "discret", "Mots clés : plus c'est gros, plus c'est repris ; en orange ↑, en hausse depuis hier. Toucher un mot montre les articles qui en parlent."));
-  sujets.forEach(function (c) {
-    var bloc = el("section", "tendance");
-    var img = c.articles.filter(function (a) { return a.i; })[0];
-    if (img) { var im = el("img", "vignette"); im.src = img.i; im.alt = ""; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.onerror = function () { im.remove(); }; bloc.appendChild(im); }
-    bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
-    bloc.appendChild(el("h2", null, c.label.join(" · ")));
-    var ul = el("ul"), info = el("p", "filtre-terme"), choisi = -1, boutons = [];
-    function remplir() {
-      ul.innerHTML = "";
-      var arts = choisi < 0 ? c.articles.slice(0, 12)
-        : c.articles.filter(function (a) { return (a.k || []).indexOf(choisi) >= 0; });
-      info.hidden = choisi < 0;
-      if (choisi >= 0) info.textContent = arts.length + (arts.length > 1 ? " articles parlent" : " article parle") + " de « " + c.mots[choisi][0] + " ». Toucher à nouveau pour tout revoir.";
-      arts.forEach(article);
-    }
-    if (c.mots && c.mots.length) {
-      var nu = el("div", "nuage");
-      c.mots.forEach(function (m, i) {
-        var b = el("button", "terme p" + m[1] + (m[2] ? " hausse" : ""), m[0]);
-        b.type = "button"; b.setAttribute("aria-pressed", "false");
-        if (m[2]) b.title = "En hausse depuis hier";
-        b.onclick = function () {
-          choisi = choisi === i ? -1 : i;
-          boutons.forEach(function (x, j) { x.setAttribute("aria-pressed", String(j === choisi)); });
-          remplir();
-        };
-        boutons.push(b); nu.appendChild(b);
-      });
-      bloc.appendChild(nu);
-    }
-    bloc.appendChild(info);
-    function article(a) {
-      var li = el("li"), m = el("span", "meta");
-      var p = el("span", "pastille"); p.style.background = COULEURS[a.s] || "var(--discret)";
-      m.appendChild(p); m.appendChild(el("span", "source", a.s));
-      if (a.a && a.a !== "free") m.appendChild(el("span", "badge", a.a === "paying" ? "payant" : "compte"));
-      var l = el("a", null, a.t); l.href = a.l; l.target = "_blank"; l.rel = "noopener noreferrer";
-      li.appendChild(m); li.appendChild(l); ul.appendChild(li);
-    }
-    remplir();
-    bloc.appendChild(ul);
-    main.appendChild(bloc);
-  });
+  if (forme === "nuage") main.appendChild(el("p", "discret", "Plus un mot est gros, plus il est repris ; en orange ↑, en hausse depuis hier. Toucher un mot montre les articles qui en parlent."));
+  sujets.forEach(function (c) { main.appendChild(forme === "nuage" ? blocNuage(c) : blocListe(c)); });
   if (!sujets.length) main.appendChild(el("p", "discret", "Pas encore de sujet repris par au moins trois médias."));
 }
 

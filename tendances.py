@@ -14,7 +14,7 @@ MIN_SOURCES = 3
 MIN_SHARED = 2       # mots rares en commun pour relier deux articles
 MAX_CLUSTER = 120
 MAX_ARTICLES = 16    # articles gardés par tendance (12 affichés, le reste sert au filtre par mot)
-MAX_TERMES = 15      # taille du nuage de mots clés
+MAX_TERMES = 25      # taille du nuage de mots clés
 HALF_LIFE = 12 * 3600  # un sujet perd la moitié de son poids toutes les 12 h
 
 STOP = set("""
@@ -46,6 +46,12 @@ mardi mercredi soir matin nuit week-end weekend midi
 decouvrez decouvrir pourrons pourra peuvent doivent devrait reste pres dernier derniere demande
 annonce annonces explique estime affirme assure indique souligne raconte veulent voulait
 after with from that this have been will about into over their they what when access says said
+vert tour sortent sortie sorti troisieme deuxieme quatrieme seconde dernier derniers derniere dernieres
+publie revele revelations reagit reagi lance lancent ouvre ferme prend prise donne passe vient venir
+mettre mise met pourraient devront devraient aurait auraient serait seraient etaient semble sembl
+grande grands enfin plutot moment debut suite fois tard bientot loin haut bas long longue courte
+possible possibles nombreux nombreuses certains certaines chaque autant beaucoup tant trop vraiment
+hui ceux celles quelque quelques quelqu nouvel ancien ancienne anciens
 """.split())
 
 
@@ -114,13 +120,13 @@ def hausse_globale(articles, now):
         age = now - a["d"]
         if 0 <= age < 2 * 86400:
             (cur if age < 86400 else prev).update(termes(a["t"]).keys())
-    return {t for t, c in cur.items() if c >= 3 and c >= 2 * prev[t] + 1}
+    return {t for t, c in cur.items() if c >= 4 and c >= 2 * prev[t] + 2}
 
 
 def nuage(items, resumes, df_global, n_global, montent):
-    """Nuage compact d'une tendance : 10 à 15 termes pondérés par leur spécificité.
+    """Nuage d'une tendance : jusqu'à MAX_TERMES termes pondérés par leur spécificité.
 
-    Renvoie (termes, index par article) ; chaque terme = [texte, poids 1-4, en hausse 0/1].
+    Renvoie (termes, index par article) ; chaque terme = [texte, poids 1-5, en hausse 0/1].
     """
     par_article, forms, sources = [], defaultdict(Counter), defaultdict(set)
     for a in items:
@@ -167,7 +173,7 @@ def nuage(items, resumes, df_global, n_global, montent):
         meilleur = max(groupes.values(), key=lambda g: sum(g.values()))
         txt = meilleur.most_common(1)[0][0]
         r = score(k) / top
-        poids = 4 if r >= 0.8 else 3 if r >= 0.55 else 2 if r >= 0.35 else 1
+        poids = 5 if r >= 0.8 else 4 if r >= 0.6 else 3 if r >= 0.4 else 2 if r >= 0.25 else 1
         out.append([txt, poids, int(k in montent)])
     index = [[i for i, k in enumerate(choisis) if k in ts] for ts in par_article]
     return out, index
