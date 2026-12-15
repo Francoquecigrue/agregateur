@@ -75,18 +75,37 @@
     .tendance ul { list-style:none; margin:0; padding:0; display:grid; gap:.45rem; }
     .tendance li a { color:inherit; text-decoration:none; font-size:.92rem; }
     .tendance li .meta { display:inline-flex; margin-right:.35rem; }
-    .tendance.nuage-vue { padding:1.2rem 0; }
-    .tendance.nuage-vue h2 { font-size:.95rem; font-weight:600; color:var(--discret); margin:.1rem 0 .3rem; }
-    .nuage { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.15rem .55rem; padding:.6rem .2rem .8rem; }
-    .terme { font:inherit; line-height:1.1; padding:.2rem .3rem; border:0; border-radius:8px; background:transparent; color:var(--texte); cursor:pointer; overflow-wrap:anywhere; }
-    .terme.p1 { font-size:.85rem; color:var(--discret); }
-    .terme.p2 { font-size:1rem; }
-    .terme.p3 { font-size:1.25rem; font-weight:500; }
-    .terme.p4 { font-size:1.55rem; font-weight:600; letter-spacing:-.01em; }
-    .terme.p5 { font-size:1.9rem; font-weight:700; letter-spacing:-.02em; }
-    .terme.hausse { color:var(--hausse); }
-    .terme.hausse::after { content:"↑"; font-size:.7em; margin-left:.1em; }
-    .terme[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); }
+    .tendance.nuage-vue { --carte:#eef1f5; --encre:#334155; background:var(--carte); border:0; border-radius:18px; padding:1rem 1rem .9rem; margin:.9rem 0; }
+    .nuage-vue.t1 { --carte:#edf3ee; --encre:#2f5141; }
+    .nuage-vue.t2 { --carte:#f6f0e6; --encre:#6b4a22; }
+    .nuage-vue.t3 { --carte:#f6ecef; --encre:#7a3446; }
+    .nuage-vue.t4 { --carte:#e9f2f8; --encre:#1f4e6b; }
+    .nuage-vue.t5 { --carte:#f0edf6; --encre:#4b3b75; }
+    @media (prefers-color-scheme: dark) {
+      .tendance.nuage-vue { --carte:#1f242c; --encre:#cbd5e1; }
+      .nuage-vue.t1 { --carte:#1c2520; --encre:#b7d3c0; }
+      .nuage-vue.t2 { --carte:#29231a; --encre:#e3c9a2; }
+      .nuage-vue.t3 { --carte:#2a1e22; --encre:#e6b3c0; }
+      .nuage-vue.t4 { --carte:#1a242c; --encre:#a9cde4; }
+      .nuage-vue.t5 { --carte:#231f2c; --encre:#c9bdf0; }
+    }
+    .nuage-vue .meta { color:var(--encre); opacity:.7; }
+    .tendance.nuage-vue h2 { font-size:.72rem; font-weight:600; letter-spacing:.09em; text-transform:uppercase; color:var(--encre); opacity:.8; margin:.15rem 0 0; }
+    .nuage { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:.1rem .5rem; padding:.9rem 0 .6rem; }
+    .terme { font:inherit; font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; line-height:1.05; padding:.2rem .35rem; border:0; border-radius:10px; background:transparent; color:var(--encre); cursor:pointer; overflow-wrap:anywhere; transition:background .15s, color .15s; animation:apparait .45s ease both; }
+    .terme.p1 { font-size:.85rem; opacity:.55; }
+    .terme.p2 { font-size:1.02rem; opacity:.72; }
+    .terme.p3 { font-size:1.3rem; opacity:.88; }
+    .terme.p4 { font-size:1.7rem; font-weight:600; letter-spacing:-.01em; }
+    .terme.p5 { font-size:2.2rem; font-weight:700; letter-spacing:-.02em; }
+    .terme.hausse::after { content:"↑"; font-family:system-ui,sans-serif; font-size:.55em; font-weight:700; color:var(--hausse); vertical-align:super; margin-left:.12em; }
+    .terme[aria-pressed="true"] { background:var(--encre); color:var(--carte); opacity:1; }
+    .terme[aria-pressed="true"]::after { color:inherit; }
+    .nuage-vue .filtre-terme { color:var(--encre); opacity:.75; margin:.3rem 0 .5rem; text-align:center; }
+    .nuage-vue ul { border-top:1px solid color-mix(in srgb, var(--encre) 18%, transparent); padding-top:.7rem; }
+    .nuage-vue ul:empty { display:none; }
+    @keyframes apparait { from { opacity:0; transform:scale(.92); } }
+    @media (prefers-reduced-motion: reduce) { .terme { animation:none; } }
     .filtre-terme { font-size:.8rem; color:var(--discret); margin:0 0 .45rem; }
     .mots { display:flex; flex-wrap:wrap; gap:.4rem; margin:.6rem 0; }
     .note { margin:.5rem 0 0; padding:.45rem .65rem; border-left:3px solid var(--badge); background:var(--badge-fond); color:var(--texte); font-size:.88rem; border-radius:0 6px 6px 0; white-space:pre-wrap; }
@@ -523,8 +542,9 @@ function blocListe(c) {
   bloc.appendChild(ul);
   return bloc;
 }
+var rangNuage = 0;
 function blocNuage(c) {
-  var bloc = el("section", "tendance nuage-vue");
+  var bloc = el("section", "tendance nuage-vue t" + (rangNuage++ % 6));
   bloc.appendChild(el("div", "meta", c.sources + " médias · " + c.n + " articles · " + fmt(c.d)));
   bloc.appendChild(el("h2", null, c.label.join(" · ")));
   var mots = (c.mots || []).map(function (m, i) { return { m: m, i: i }; });
@@ -535,6 +555,7 @@ function blocNuage(c) {
   info.hidden = true;
   ordre.forEach(function (x) {
     var b = el("button", "terme p" + x.m[1] + (x.m[2] ? " hausse" : ""), x.m[0]);
+    b.style.animationDelay = (ordre.length - Math.abs(2 * ordre.indexOf(x) - ordre.length)) * 12 + "ms";
     b.type = "button"; b.setAttribute("aria-pressed", "false");
     if (x.m[2]) b.title = "En hausse depuis hier";
     b.onclick = function () {
@@ -573,7 +594,8 @@ function vueTendances(main) {
   main.appendChild(el("p", "discret", periode === "jour"
     ? "Les sujets couverts par plusieurs médias depuis hier, du plus repris au moins repris."
     : "Le résumé de la semaine : les sujets les plus repris sur " + (DATA.historique_jours || 0) + " jours d'historique."));
-  if (forme === "nuage") main.appendChild(el("p", "discret", "Plus un mot est gros, plus il est repris ; en orange ↑, en hausse depuis hier. Toucher un mot montre les articles qui en parlent."));
+  if (forme === "nuage") main.appendChild(el("p", "discret", "Plus un mot est gros, plus il est repris ; ↑ : en hausse depuis hier. Toucher un mot montre les articles qui en parlent."));
+  rangNuage = 0;
   sujets.forEach(function (c) { main.appendChild(forme === "nuage" ? blocNuage(c) : blocListe(c)); });
   if (!sujets.length) main.appendChild(el("p", "discret", "Pas encore de sujet repris par au moins trois médias."));
 }
