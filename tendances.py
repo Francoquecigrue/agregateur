@@ -43,7 +43,14 @@ sujet sujets question questions article articles lire aussi selon contre entre a
 personne personnes partie parti cours point points place temps heure heures fois chose choses
 francais francaise belge belges monde pays france belgique etat etats gens part
 mardi mercredi soir matin nuit week-end weekend midi
+decouvrez decouvrir pourrons pourra peuvent doivent devrait reste pres dernier derniere demande
+annonce annonces explique estime affirme assure indique souligne raconte veulent voulait
+after with from that this have been will about into over their they what when access says said
 """.split())
+
+
+# seuls mots permis à l'intérieur d'une expression (« réforme des retraites », « chute du gouvernement »)
+LIENS = set("de des du la le les l d a au aux en et sur pour".split())
 
 
 def plain(text):
@@ -93,7 +100,9 @@ def termes(text):
     for a, b in zip(ws, ws[1:]):
         # deux mots significatifs voisins, au plus un mot vide entre eux (« des », « de la »)
         between = text[a[3]:b[2]]
-        if b[0] - a[0] <= 3 and not re.search(r"[.,;:!?«»\"()|–—]", between):
+        liens = [plain(w) for w in re.findall(r"[^\W\d_]+", between)]
+        if (b[0] - a[0] <= 3 and not re.search(r"[.,;:!?«»\"()|–—]", between)
+                and all(w in LIENS for w in liens)):
             out.setdefault(a[1] + " " + b[1], (text[a[2]:b[3]], a[0] == 0))
     return out
 
