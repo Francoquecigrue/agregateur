@@ -137,6 +137,9 @@ OBSERVATOIRE = ["CNews", "Europe 1", "JDD", "Capital", "Front populaire"]
 VIDEOS = ["Blast (vidéos)", "Mediapart (vidéos)"]
 PODCASTS = ["Affaires sensibles", "Les Pieds sur terre", "LSD, la série documentaire", "Le Code a changé",
             "Une invention sans avenir", "Parasite"]
+# Les abonnements ajoutés depuis le site (dossier abonnements/, voir abonnements.py) s'ajoutent
+# à VIDEOS, PODCASTS ou AJOUTS (sites d'info) au moment de la collecte.
+AJOUTS = []
 HORS_FIL = OBSERVATOIRE + VIDEOS + PODCASTS  # absents du fil « Tout », des alertes et des tendances
 FORMATS = {**{s: "vidéo" for s in VIDEOS}, **{s: "podcast" for s in PODCASTS}}
 
@@ -154,6 +157,7 @@ GROUPS = [
                                "Mediacités", "Marsactu", "Splann!", "Vert", "Bon Pote", "Le Grand Continent",
                                "Socialter", "CQFD", "Lundi matin", "Frustration", "Regards"]),
     ("Vérification des faits", ["Les Décodeurs", "RTBF Faky"]),
+    ("Mes ajouts", AJOUTS),
     ("Vidéos", VIDEOS),
     ("Podcasts", PODCASTS),
     ("Observatoire Bolloré", OBSERVATOIRE),

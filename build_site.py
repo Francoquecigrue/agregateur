@@ -24,6 +24,7 @@ from traduction import key as tkey, short_summary, translate_articles
 from tendances import clusters
 import reconstruit
 import classement
+import abonnements
 
 OUT = Path(__file__).with_name("public")
 TEMPLATE = Path(__file__).with_name("templates") / "site.html"
@@ -161,7 +162,7 @@ def collect():
     themes = [t for t, _ in THEMES if t in present] + (["Autres"] if "Autres" in present else [])
     return {"generated": now, "articles": items, "errors": errors, "_rcache": rcache,
             "sources": list(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES])), "themes": themes,
-            "groups": [{"name": n, "sources": m} for n, m in GROUPS],
+            "groups": [{"name": n, "sources": m} for n, m in GROUPS if m],
             "langues": LANGUAGES, "observatoire": HORS_FIL, "formats": FORMATS,
             "medias": medias.fiches(dict.fromkeys([f[0] for f in FEEDS] + [s[0] for s in reconstruit.SITES]))}
 
@@ -192,7 +193,14 @@ def merge_history(history, articles, now):
 
 def main():
     socket.setdefaulttimeout(TIMEOUT)
+    try:  # chaînes et podcasts ajoutés depuis le site
+        acache, aerreurs, data_abos = abonnements.charger(load_published("abonnements.json", {}))
+    except Exception as exc:
+        print(f"Abonnements ignorés : {exc!r}")
+        acache, aerreurs, data_abos = {}, [], []
     data = collect()
+    data["errors"] = aerreurs + data["errors"]
+    data["abonnements"] = data_abos
     now = data["generated"]
     rcache = data.pop("_rcache", {})
     cache = load_published("traductions.json", {})
@@ -231,6 +239,7 @@ def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "historique.json").write_text(json.dumps(history, ensure_ascii=False), encoding="utf-8")
     (OUT / "traductions.json").write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+    (OUT / "abonnements.json").write_text(json.dumps(acache, ensure_ascii=False), encoding="utf-8")
     (OUT / "reconstruit.json").write_text(json.dumps(rcache, ensure_ascii=False), encoding="utf-8")
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     page = TEMPLATE.read_text(encoding="utf-8").replace("/*DATA*/null", payload)

@@ -136,6 +136,7 @@
       <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
     </div>
     <div class="puces" id="gestionfils"></div>
+    <div class="puces" id="abos"></div>
   </div>
   <details id="erreurs" hidden><summary></summary><ul></ul></details>
 </header>
@@ -321,9 +322,30 @@ function entetes() {
     fils.sort(function (a, b) { var i = ordre.indexOf(a.nom), j = ordre.indexOf(b.nom); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
     store.set("fils", fils); maj(); }));
   rangee("gestionfils", gf);
+  var abos = DATA.abonnements || [];
+  rangee("abos", [puce("+ Chaîne YouTube ou podcast", false, ajouterAbonnement)]
+    .concat(abos.length ? [puce("Mes ajouts (" + abos.length + ")", false, function () {
+      var u = "https://github.com/" + DEPOT + "/tree/main/abonnements"; if (!window.open(u, "_blank")) location.href = u; })] : []));
   document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
   document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
   document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
+}
+
+// abonnements : un fichier par chaîne ou podcast dans le dossier abonnements/ du dépôt,
+// créé sur GitHub (formulaire prérempli, il reste à valider) ; la collecte suivante le prend en compte
+var DEPOT = "Francoquecigrue/agregateur";
+function ajouterAbonnement() {
+  var t = (prompt("Lien d'une chaîne ou vidéo YouTube, d'un podcast (Apple, Spotify, flux RSS), ou nom d'un podcast") || "").trim();
+  if (!t) return;
+  var nom = (prompt("Nom à afficher (laisser vide pour le nom officiel)") || "").trim();
+  var slug = t.replace(/^https?:\/\/(www\.)?/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w@-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).toLowerCase() || "abonnement";
+  var contenu = t + (nom ? " | " + nom : "") + "\n";
+  if (!confirm("GitHub va s'ouvrir avec le fichier prêt : appuie sur « Commit changes » pour valider. " +
+               "L'ajout apparaît après la mise à jour suivante (environ 10 minutes), dans le groupe Vidéos ou Podcasts.")) return;
+  var url = "https://github.com/" + DEPOT + "/new/main/abonnements?filename=" + encodeURIComponent(slug + ".txt") +
+            "&value=" + encodeURIComponent(contenu);
+  if (!window.open(url, "_blank")) location.href = url;
 }
 
 function nouvelleListe() {
