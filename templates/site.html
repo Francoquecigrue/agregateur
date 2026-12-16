@@ -112,6 +112,10 @@
     .panneau textarea { font:inherit; font-size:.88rem; width:100%; min-height:4.5rem; padding:.4rem .5rem; border:1px solid var(--ligne); border-radius:8px; background:transparent; color:inherit; }
     .traduit { font-size:.7rem; font-style:italic; }
     .nouveau { font-size:.7rem; padding:.05rem .45rem; border-radius:999px; background:var(--actif); color:var(--actif-texte); }
+    .resultat { display:flex; gap:.6rem; align-items:center; padding:.45rem 0; border-top:1px solid var(--ligne); }
+    .resultat img { width:44px; height:44px; border-radius:8px; object-fit:cover; flex:none; background:var(--ligne); }
+    .resultat .txt { flex:1; min-width:0; }
+    .resultat .txt div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
 </head>
@@ -137,6 +141,10 @@
     </div>
     <div class="puces" id="gestionfils"></div>
     <div class="puces" id="abos"></div>
+    <div class="panneau" id="ajout" hidden>
+      <form class="recherche" id="ajoutform"><input id="ajoutq" type="search" placeholder="Nom d'une chaîne ou d'un podcast, ou lien" autocomplete="off" enterkeyhint="search"><button class="puce" type="submit">Chercher</button></form>
+      <div id="ajoutres"></div>
+    </div>
   </div>
   <details id="erreurs" hidden><summary></summary><ul></ul></details>
 </header>
@@ -323,7 +331,8 @@ function entetes() {
     store.set("fils", fils); maj(); }));
   rangee("gestionfils", gf);
   var abos = DATA.abonnements || [];
-  rangee("abos", [puce("+ Chaîne YouTube ou podcast", false, ajouterAbonnement)]
+  rangee("abos", [puce("+ Chaîne YouTube ou podcast", !document.getElementById("ajout").hidden, function () {
+      var p = document.getElementById("ajout"); p.hidden = !p.hidden; maj(); if (!p.hidden) document.getElementById("ajoutq").focus(); })]
     .concat(abos.length ? [puce("Mes ajouts (" + abos.length + ")", false, function () {
       var u = "https://github.com/" + DEPOT + "/tree/main/abonnements"; if (!window.open(u, "_blank")) location.href = u; })] : []));
   document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
@@ -334,19 +343,57 @@ function entetes() {
 // abonnements : un fichier par chaîne ou podcast dans le dossier abonnements/ du dépôt,
 // créé sur GitHub (formulaire prérempli, il reste à valider) ; la collecte suivante le prend en compte
 var DEPOT = "Francoquecigrue/agregateur";
-function ajouterAbonnement() {
-  var t = (prompt("Lien d'une chaîne ou vidéo YouTube, d'un podcast (Apple, Spotify, flux RSS), ou nom d'un podcast") || "").trim();
-  if (!t) return;
-  var nom = (prompt("Nom à afficher (laisser vide pour le nom officiel)") || "").trim();
-  var slug = t.replace(/^https?:\/\/(www\.)?/, "").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+function ajouterAbonnement(contenu, nom) {
+  var slug = nom.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^https?:\/\/(www\.)?/, "")
     .replace(/[^\w@-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50).toLowerCase() || "abonnement";
-  var contenu = t + (nom ? " | " + nom : "") + "\n";
-  if (!confirm("GitHub va s'ouvrir avec le fichier prêt : appuie sur « Commit changes » pour valider. " +
-               "L'ajout apparaît après la mise à jour suivante (environ 10 minutes), dans le groupe Vidéos ou Podcasts.")) return;
+  if (!confirm("Ajouter « " + nom + " » ? GitHub va s'ouvrir avec le fichier prêt : appuie sur « Commit changes ». " +
+               "L'ajout apparaît après la mise à jour suivante (environ 10 minutes), dans Vidéos ou Podcasts.")) return;
   var url = "https://github.com/" + DEPOT + "/new/main/abonnements?filename=" + encodeURIComponent(slug + ".txt") +
-            "&value=" + encodeURIComponent(contenu);
+            "&value=" + encodeURIComponent(contenu + "\n");
   if (!window.open(url, "_blank")) location.href = url;
 }
+function resultat(image, titre, detail, bouton, action) {
+  var r = el("div", "resultat");
+  if (image !== null) { var i = el("img"); if (image) i.src = image; i.alt = ""; i.loading = "lazy"; i.referrerPolicy = "no-referrer"; r.appendChild(i); }
+  var t = el("div", "txt"); t.appendChild(el("div", null, titre)); if (detail) t.appendChild(el("div", "discret", detail));
+  r.appendChild(t);
+  var b = el("button", "puce", bouton); b.type = "button"; b.onclick = action; r.appendChild(b);
+  return r;
+}
+// recherche de podcasts dans l'annuaire Apple (public, sans compte, en JSONP) ;
+// pour YouTube, la chaîne est cherchée par son nom au moment de la collecte
+var jsonpN = 0;
+function chercherAbonnement(ev) {
+  ev.preventDefault();
+  var q = document.getElementById("ajoutq").value.trim(), box = document.getElementById("ajoutres");
+  box.innerHTML = ""; if (!q) return;
+  if (/^(https?:\/\/|www\.|@)/i.test(q) || /^[\w-]+(\.[\w-]+)+\//.test(q)) {
+    box.appendChild(resultat(null, q, "Lien : chaîne ou vidéo YouTube, podcast, site", "Ajouter", function () { ajouterAbonnement(q, q); }));
+    return;
+  }
+  var yt = resultat("", "Chaîne YouTube « " + q + " »", "La chaîne la mieux classée pour ce nom", "Ajouter",
+                    function () { ajouterAbonnement("youtube: " + q, q); });
+  var voir = el("a", "discret", "Vérifier sur YouTube"); voir.target = "_blank"; voir.rel = "noopener";
+  voir.href = "https://www.youtube.com/results?sp=EgIQAg%253D%253D&search_query=" + encodeURIComponent(q);
+  yt.querySelector(".txt").appendChild(voir); yt.querySelector("img").remove();
+  box.appendChild(yt);
+  var attente = el("div", "discret", "Recherche des podcasts…"); box.appendChild(attente);
+  var cb = "itunesCb" + (++jsonpN), sc = document.createElement("script");
+  window[cb] = function (r) {
+    attente.remove(); delete window[cb]; sc.remove();
+    var res = (r.results || []).filter(function (p) { return p.feedUrl; });
+    if (!res.length) box.appendChild(el("div", "discret", "Aucun podcast trouvé pour ce nom."));
+    res.forEach(function (p) {
+      box.appendChild(resultat(p.artworkUrl100 || "", p.collectionName, "Podcast · " + (p.artistName || ""), "Ajouter",
+        function () { ajouterAbonnement(p.feedUrl + " | " + p.collectionName, p.collectionName); }));
+    });
+  };
+  sc.onerror = function () { attente.textContent = "Recherche de podcasts indisponible."; };
+  sc.src = "https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=8&callback=" + cb +
+           "&term=" + encodeURIComponent(q);
+  document.body.appendChild(sc);
+}
+document.getElementById("ajoutform").onsubmit = chercherAbonnement;
 
 function nouvelleListe() {
   var n = (prompt("Nom de la nouvelle liste") || "").trim();
