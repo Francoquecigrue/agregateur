@@ -11,6 +11,7 @@ abonnements.json (publié avec le site) pour ne pas refaire la recherche à chaq
 import html
 import json
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -61,7 +62,12 @@ def youtube(texte):
     m = re.search(r"/channel/(UC[\w-]{22})", u.path)
     if m:
         return YT_FLUX + m.group(1)
-    page, _ = lire_page(texte)
+    try:
+        page, _ = lire_page(texte)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise RuntimeError("chaîne YouTube introuvable (pseudo ou lien inexact ?)") from None
+        raise
     est_video = "v" in q or u.netloc.endswith("youtu.be") or "/shorts/" in u.path or "/live/" in u.path
     motifs = ([r'"channelId":"(UC[\w-]{22})"', r'itemprop="channelId" content="(UC[\w-]{22})"'] if est_video else
               [r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
@@ -88,11 +94,12 @@ def podcast_par_nom(nom):
 
 def spotify(texte):
     """Spotify ne publie pas de flux : on cherche le même podcast par son nom dans l'annuaire Apple."""
-    page, _ = lire_page(texte)
-    m = re.search(r'<meta property="og:title" content="([^"]+)"', page)
-    if not m:
+    page, _ = lire_page("https://open.spotify.com/oembed?url=" + urllib.parse.quote(texte.split("?")[0], safe=""),
+                        accept="application/json")
+    nom = json.loads(page).get("title")
+    if not nom:
         raise RuntimeError("nom du podcast introuvable sur Spotify")
-    return podcast_par_nom(html.unescape(m.group(1)))
+    return podcast_par_nom(nom)
 
 
 def flux_de_page(texte):
@@ -100,7 +107,14 @@ def flux_de_page(texte):
     d = feedparser.parse(texte, agent=USER_AGENT)
     if d.entries:
         return texte
-    page, final = lire_page(texte)
+    try:
+        page, final = lire_page(texte)
+    except Exception:  # site qui refuse les robots : essayer les adresses de flux habituelles
+        base = texte.rstrip("/")
+        for suffixe in ("/feed/", "/rss.xml", "/rss", "/feed.xml", "/atom.xml", "/spip.php?page=backend", "/index.xml"):
+            if feedparser.parse(base + suffixe, agent=USER_AGENT).entries:
+                return base + suffixe
+        raise
     for m in re.finditer(r"<link[^>]+>", page):
         tag = m.group(0)
         if re.search(r'type="application/(rss|atom)\+xml"', tag):

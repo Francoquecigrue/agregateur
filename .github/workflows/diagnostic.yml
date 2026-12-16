@@ -24,7 +24,7 @@ jobs:
         run: python check_feeds.py --candidats
       - run: python reconstruit.py
       - run: >-
-          python abonnements.py --essai @HugoDecrypte "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+          python abonnements.py --essai @HugoDecrypte @BlastInfo "https://youtu.be/dQw4w9WgXcQ" "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
           "https://www.youtube.com/@BlastInfo/videos" "Les Couilles sur la table"
           "https://open.spotify.com/show/4rOoJ6Egrf8K2IrywzwOMk" "https://www.youtube.com/playlist?list=PLFgquLnL59alCl_2TQvOiD5Vgm1hCaGSI"
-          "https://reporterre.net"
+          "https://reporterre.net" "https://podcasts.apple.com/fr/podcast/x/id1209162009"
