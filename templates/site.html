@@ -117,6 +117,22 @@
     .resultat img { width:44px; height:44px; border-radius:8px; object-fit:cover; flex:none; background:var(--ligne); }
     .resultat .txt { flex:1; min-width:0; }
     .resultat .txt div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* vue grille : deux cartes compactes par ligne */
+    main.grille { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.9rem; align-items:start; }
+    main.grille > :not(article) { grid-column:1/-1; }
+    main.grille article { padding:.7rem 0 .8rem; position:relative; }
+    main.grille article > a { flex-direction:column; align-items:stretch; gap:.4rem; }
+    main.grille .vignette { order:-1; width:100%; height:auto; aspect-ratio:16/9; margin:0; border-radius:8px; }
+    main.grille article h2 { font-size:.92rem; line-height:1.3; margin:.1rem 0 0; display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+    main.grille article p, main.grille .meta .theme, main.grille .meta .traduit, main.grille .note { display:none; }
+    main.grille .meta { font-size:.72rem; gap:.25rem; }
+    main.grille article:not(.ouvert) .actions { display:none; }
+    main.grille article:has(.lecteur, .lecteur-audio, .panneau) { grid-column:1/-1; }
+    .plus { display:none; }
+    main.grille .plus { display:block; margin:.35rem 0 0 auto; font:inherit; font-size:.9rem; line-height:1; width:1.7rem; height:1.7rem; padding:0; border:1px solid var(--ligne); border-radius:50%; background:transparent; color:var(--discret); }
+    .sansimage { display:none; }
+    main.grille .sansimage { display:flex; order:-1; aspect-ratio:16/9; border-radius:8px; align-items:center; justify-content:center; padding:.5rem; text-align:center; font-weight:600; font-size:.85rem; color:var(--discret); background:var(--ligne); }
+    #grille[aria-pressed="true"] { background:var(--actif); color:var(--actif-texte); border-color:var(--actif); }
     .sep { flex:none; width:1px; background:var(--ligne); margin:0 .2rem; }
   </style>
 </head>
@@ -126,6 +142,7 @@
   <div class="recherche">
     <input id="q" type="search" placeholder="Rechercher" autocomplete="off" enterkeyhint="search">
     <button id="btnfiltres" type="button" aria-expanded="false">Filtres</button>
+    <button id="grille" class="icone" type="button" aria-label="Vue grille" aria-pressed="false">▦</button>
     <button id="actualiser" class="icone" type="button" aria-label="Actualiser">↻</button>
   </div>
   <div class="puces" id="vues"></div>
@@ -137,6 +154,7 @@
     <div class="puces" id="themes"></div>
     <div class="puces">
       <button class="puce" id="vue" aria-pressed="false">Vue liste</button>
+      <button class="puce" id="vuegrille" aria-pressed="false">Vue grille</button>
       <button class="puce" id="gratuit" aria-pressed="false">Masquer le payant</button>
       <button class="puce" id="nonlus" aria-pressed="false">Non lus</button>
     </div>
@@ -170,7 +188,7 @@ var store = {
   get: function (k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
   set: function (k, v) { localStorage.setItem(k, JSON.stringify(v)); }
 };
-var etat = Object.assign({ vue: "", groupe: "", source: "", avec: [], sans: [], gratuit: false, nonlus: false, liste: false },
+var etat = Object.assign({ vue: "", groupe: "", source: "", avec: [], sans: [], gratuit: false, nonlus: false, liste: false, grille: false },
                          store.get("filtres", {}));
 if (etat.theme) { etat.avec = [etat.theme]; delete etat.theme; }  // ancien réglage (un seul thème)
 // fils fixes : un nom + des filtres (groupe, média, thèmes), modifiables
@@ -336,7 +354,9 @@ function entetes() {
       var p = document.getElementById("ajout"); p.hidden = !p.hidden; maj(); if (!p.hidden) document.getElementById("ajoutq").focus(); })]
     .concat(abos.length ? [puce("Mes ajouts (" + abos.length + ")", false, function () {
       var u = "https://github.com/" + DEPOT + "/tree/main/abonnements"; if (!window.open(u, "_blank")) location.href = u; })] : []));
-  document.getElementById("vue").setAttribute("aria-pressed", etat.liste);
+  document.getElementById("vue").setAttribute("aria-pressed", !!etat.liste);
+  document.getElementById("vuegrille").setAttribute("aria-pressed", !!etat.grille);
+  document.getElementById("grille").setAttribute("aria-pressed", !!etat.grille);
   document.getElementById("gratuit").setAttribute("aria-pressed", etat.gratuit);
   document.getElementById("nonlus").setAttribute("aria-pressed", etat.nonlus);
 }
@@ -479,7 +499,7 @@ function carte(a, une) {
   var pastille = el("span", "pastille"); pastille.style.background = COULEURS[a.s] || "var(--discret)";
   meta.appendChild(pastille);
   meta.appendChild(el("span", "source", a.s));
-  meta.appendChild(el("span", null, "· " + (a.th && a.th !== "Autres" ? a.th : a.c)));
+  meta.appendChild(el("span", "theme", "· " + (a.th && a.th !== "Autres" ? a.th : a.c)));
   meta.appendChild(el("span", null, "· " + fmt(a.d)));
   if (a.a === "paying") meta.appendChild(el("span", "badge", "payant"));
   if (a.a === "member") meta.appendChild(el("span", "badge", "compte requis"));
@@ -498,6 +518,7 @@ function carte(a, une) {
     lien.appendChild(corps);
     if (!une) lien.appendChild(img);
   } else {
+    lien.appendChild(el("div", "sansimage", a.s));  // visible seulement en grille, pour aligner les cartes
     lien.appendChild(corps);
   }
   lien.onclick = function () { lus[a.l] = Math.floor(Date.now() / 1000); store.set("lus", lus); art.classList.add("lu"); };
@@ -576,7 +597,9 @@ function carte(a, une) {
     tr.target = "_blank"; tr.rel = "noopener noreferrer"; tr.style.textDecoration = "none";
     actions.appendChild(tr);
   }
-  art.appendChild(actions); art.appendChild(zone);
+  var plus = el("button", "plus", "⋯"); plus.type = "button"; plus.setAttribute("aria-label", "Actions");
+  plus.onclick = function () { var o = art.classList.toggle("ouvert"); plus.textContent = o ? "×" : "⋯"; };
+  art.appendChild(plus); art.appendChild(actions); art.appendChild(zone);
   majActions(a, art);
   return art;
 }
@@ -733,6 +756,7 @@ function partager(nom, items) {
 
 function liste() {
   var main = document.getElementById("liste"); main.innerHTML = "";
+  main.classList.toggle("grille", !!etat.grille && etat.vue !== "#tendances");
   if (etat.vue === "#tendances") return vueTendances(main);
   if (etat.vue === "#alertes") return vueAlertes(main);
   if (etat.vue === "#partage") {
@@ -766,7 +790,7 @@ function liste() {
     }
     main.appendChild(ent);
     var items = listes[etat.vue].map(function (l) { return sauves[l]; }).filter(Boolean);
-    items.forEach(function (a) { main.appendChild(carte(a, !!a.i && !etat.liste)); });
+    items.forEach(function (a) { main.appendChild(carte(a, !!a.i && !etat.liste && !etat.grille)); });
     if (!items.length) main.appendChild(el("p", "discret", "Cette liste est vide. Ajoute des articles depuis le fil avec les boutons sous chaque article."));
     return;
   }
@@ -782,7 +806,7 @@ function liste() {
     if (recherche && norm(a.t + " " + a.r + " " + a.s + " " + (a.to || "")).indexOf(recherche) < 0) return;
     var j = jour(a.d);
     if (j !== dernierJour) { main.appendChild(el("div", "jour", j)); dernierJour = j; }
-    main.appendChild(carte(a, a.i && (!etat.liste || n === 0)));
+    main.appendChild(carte(a, a.i && !etat.grille && (!etat.liste || n === 0)));
     n++;
   });
   if (recherche) main.insertBefore(el("p", "discret", n + " résultat" + (n > 1 ? "s" : "") + " pour « " + document.getElementById("q").value.trim() + " »"), main.firstChild);
@@ -821,7 +845,9 @@ document.getElementById("actualiser").onclick = function () { actualiser(true); 
 // au retour sur l'app (onglet ou écran d'accueil), récupérer la dernière collecte
 document.addEventListener("visibilitychange", function () { if (!document.hidden) actualiser(false); });
 
-document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; maj(); };
+document.getElementById("vue").onclick = function () { etat.liste = !etat.liste; if (etat.liste) etat.grille = false; maj(); };
+document.getElementById("vuegrille").onclick = document.getElementById("grille").onclick =
+  function () { etat.grille = !etat.grille; if (etat.grille) etat.liste = false; maj(); };
 document.getElementById("gratuit").onclick = function () { etat.gratuit = !etat.gratuit; maj(); };
 document.getElementById("nonlus").onclick = function () { etat.nonlus = !etat.nonlus; maj(); };
 document.getElementById("btnfiltres").onclick = function () { filtresOuverts = !filtresOuverts; entetes(); };
