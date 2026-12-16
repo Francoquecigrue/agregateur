@@ -1,7 +1,7 @@
 """Chaînes YouTube et podcasts ajoutés depuis le téléphone.
 
 Chaque fichier du dossier abonnements/ contient une ligne : un lien (chaîne ou vidéo YouTube,
-podcast Apple, Spotify, flux RSS) ou le nom d'un podcast. Un « | Nom » en fin de ligne
+podcast Apple, Spotify, flux RSS), « youtube: nom de la chaîne » ou le nom d'un podcast. Un « | Nom » en fin de ligne
 remplace le nom affiché. Le site propose un bouton qui crée ce fichier sur GitHub.
 
 Les liens sont convertis en flux RSS au moment de la collecte ; le résultat est gardé dans
@@ -79,6 +79,15 @@ def youtube(texte):
     raise RuntimeError("chaîne YouTube introuvable dans la page")
 
 
+def youtube_par_nom(nom):
+    """Première chaîne trouvée par la recherche YouTube (filtre « chaînes »)."""
+    page, _ = lire_page("https://www.youtube.com/results?" + urllib.parse.urlencode({"search_query": nom, "sp": "EgIQAg=="}))
+    m = re.search(r'"channelRenderer":\{"channelId":"(UC[\w-]{22})"', page)
+    if not m:
+        raise RuntimeError("aucune chaîne YouTube trouvée pour ce nom")
+    return YT_FLUX + m.group(1)
+
+
 def itunes(params):
     url = "https://itunes.apple.com/" + params
     page, _ = lire_page(url, accept="application/json")
@@ -127,6 +136,8 @@ def flux_de_page(texte):
 def resoudre(texte):
     """Texte saisi → URL du flux."""
     bas = texte.lower()
+    if bas.startswith("youtube:"):  # nom d'une chaîne, saisi dans le site
+        return youtube_par_nom(texte.split(":", 1)[1].strip())
     if texte.startswith("@") or re.match(r"(https?://)?([\w-]+\.)?(youtube\.com|youtu\.be)/", bas):
         if "feeds/videos.xml" in bas:
             return texte

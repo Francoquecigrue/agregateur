@@ -23,3 +23,4 @@ jobs:
       - if: hashFiles('candidats.py') != ''
         run: python check_feeds.py --candidats
       - run: python reconstruit.py
+      - run: python abonnements.py --essai "youtube: Hugo Décrypte" "youtube: Blast" "youtube: Le Monde" "youtube: Thinkerview"
