@@ -5,6 +5,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          set +e
           curl -s "https://api.invidious.io/instances.json?sort_by=health" -D - -o inst.json | grep -i "access-control"
           python3 - <<'PY'
           import json
@@ -16,6 +17,6 @@ jobs:
           for h in $(python3 -c "import json;print(' '.join(n for n,i in json.load(open('inst.json')) if i.get('type')=='https'))") ; do
             echo "== $h"; curl -s -m 10 -H "Origin: https://francoquecigrue.github.io" -D - "https://$h/api/v1/search?q=thinkerview&type=channel" -o r.json | grep -iE "^HTTP|access-control-allow-origin"; head -c 300 r.json; echo
           done
-          for h in pipedapi.kavin.rocks api.piped.private.coffee pipedapi.adminforge.de pipedapi.r4fo.com; do
+          for h in pipedapi.kavin.rocks api.piped.private.coffee pipedapi.adminforge.de pipedapi.r4fo.com pipedapi.leptons.xyz piped-api.privacy.com.de pipedapi.nosebs.ru pipedapi.ducks.party api.piped.yt; do
             echo "== $h"; curl -s -m 10 -H "Origin: https://francoquecigrue.github.io" -D - "https://$h/search?q=thinkerview&filter=channels" -o r.json | grep -iE "^HTTP|access-control-allow-origin"; head -c 300 r.json; echo
           done
