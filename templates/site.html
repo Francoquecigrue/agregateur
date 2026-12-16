@@ -361,8 +361,7 @@ function resultat(image, titre, detail, bouton, action) {
   var b = el("button", "puce", bouton); b.type = "button"; b.onclick = action; r.appendChild(b);
   return r;
 }
-// recherche de podcasts dans l'annuaire Apple (public, sans compte, en JSONP) ;
-// pour YouTube, la chaîne est cherchée par son nom au moment de la collecte
+// recherche de podcasts dans l'annuaire Apple (public, sans compte, en JSONP)
 var jsonpN = 0;
 function chercherAbonnement(ev) {
   ev.preventDefault();
@@ -372,27 +371,62 @@ function chercherAbonnement(ev) {
     box.appendChild(resultat(null, q, "Lien : chaîne ou vidéo YouTube, podcast, site", "Ajouter", function () { ajouterAbonnement(q, q); }));
     return;
   }
-  var yt = resultat("", "Chaîne YouTube « " + q + " »", "La chaîne la mieux classée pour ce nom", "Ajouter",
-                    function () { ajouterAbonnement("youtube: " + q, q); });
-  var voir = el("a", "discret", "Vérifier sur YouTube"); voir.target = "_blank"; voir.rel = "noopener";
-  voir.href = "https://www.youtube.com/results?sp=EgIQAg%253D%253D&search_query=" + encodeURIComponent(q);
-  yt.querySelector(".txt").appendChild(voir); yt.querySelector("img").remove();
-  box.appendChild(yt);
-  var attente = el("div", "discret", "Recherche des podcasts…"); box.appendChild(attente);
+  var zoneYt = el("div"), zonePod = el("div");
+  zoneYt.appendChild(el("div", "discret", "Recherche des chaînes YouTube…"));
+  box.appendChild(zoneYt); box.appendChild(zonePod);
+  chercherYoutube(q, zoneYt);
+  var attente = el("div", "discret", "Recherche des podcasts…"); zonePod.appendChild(attente);
   var cb = "itunesCb" + (++jsonpN), sc = document.createElement("script");
   window[cb] = function (r) {
     attente.remove(); delete window[cb]; sc.remove();
     var res = (r.results || []).filter(function (p) { return p.feedUrl; });
-    if (!res.length) box.appendChild(el("div", "discret", "Aucun podcast trouvé pour ce nom."));
+    if (!res.length) zonePod.appendChild(el("div", "discret", "Aucun podcast trouvé pour ce nom."));
     res.forEach(function (p) {
-      box.appendChild(resultat(p.artworkUrl100 || "", p.collectionName, "Podcast · " + (p.artistName || ""), "Ajouter",
+      zonePod.appendChild(resultat(p.artworkUrl100 || "", p.collectionName, "Podcast · " + (p.artistName || ""), "Ajouter",
         function () { ajouterAbonnement(p.feedUrl + " | " + p.collectionName, p.collectionName); }));
     });
   };
   sc.onerror = function () { attente.textContent = "Recherche de podcasts indisponible."; };
-  sc.src = "https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=8&callback=" + cb +
+  sc.src = "https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=6&callback=" + cb +
            "&term=" + encodeURIComponent(q);
   document.body.appendChild(sc);
+}
+// chaînes YouTube : recherche par des serveurs Piped publics (logiciel libre, sans compte ni clé),
+// essayés l'un après l'autre ; s'ils sont tous en panne, la chaîne est cherchée par son nom à la collecte
+var PIPED = ["https://api.piped.private.coffee", "https://pipedapi.ducks.party", "https://api.piped.yt"];
+function nombre(n) { return n >= 1e6 ? (n / 1e6).toFixed(1).replace(".", ",") + " M" : n >= 1e3 ? Math.round(n / 1e3) + " k" : String(n); }
+function chercherYoutube(q, zone) {
+  var i = 0;
+  function essai() {
+    if (i >= PIPED.length) {  // secours : la chaîne la mieux classée, trouvée au moment de la collecte
+      zone.innerHTML = "";
+      var yt = resultat(null, "Chaîne YouTube « " + q + " »", "Recherche YouTube indisponible : la chaîne la mieux classée sera prise", "Ajouter",
+                        function () { ajouterAbonnement("youtube: " + q, q); });
+      var voir = el("a", "discret", "Vérifier sur YouTube"); voir.target = "_blank"; voir.rel = "noopener";
+      voir.href = "https://www.youtube.com/results?sp=EgIQAg%253D%253D&search_query=" + encodeURIComponent(q);
+      yt.querySelector(".txt").appendChild(voir); zone.appendChild(yt);
+      return;
+    }
+    var base = PIPED[i++], ctrl = window.AbortController ? new AbortController() : null;
+    var minuteur = setTimeout(function () { if (ctrl) ctrl.abort(); }, 7000);
+    fetch(base + "/search?filter=channels&q=" + encodeURIComponent(q), ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        clearTimeout(minuteur);
+        var ch = (d.items || []).filter(function (x) { return x.type === "channel" && /\/channel\/UC[\w-]{22}$/.test(x.url || ""); }).slice(0, 6);
+        zone.innerHTML = "";
+        if (!ch.length) { zone.appendChild(el("div", "discret", "Aucune chaîne YouTube trouvée pour ce nom.")); return; }
+        ch.forEach(function (c) {
+          var detail = "YouTube" + (c.verified ? " ✓" : "") + (c.subscribers > 0 ? " · " + nombre(c.subscribers) + " abonnés" : "");
+          var r = resultat(c.thumbnail || "", c.name, detail, "Ajouter", function () {
+            ajouterAbonnement("https://www.youtube.com" + c.url + " | " + c.name, c.name); });
+          if (c.description) r.querySelector(".txt").appendChild(el("div", "discret", c.description));
+          zone.appendChild(r);
+        });
+      })
+      .catch(function () { clearTimeout(minuteur); essai(); });
+  }
+  essai();
 }
 document.getElementById("ajoutform").onsubmit = chercherAbonnement;
 
