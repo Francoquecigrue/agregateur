@@ -23,5 +23,6 @@ jobs:
       - if: hashFiles('candidats.py') != ''
         run: python check_feeds.py --candidats
       - run: python reconstruit.py
-      - run: python abonnements.py --essai "youtube: Hugo Décrypte" "youtube: Blast" "youtube: Le Monde" "youtube: Thinkerview"
-      - run: curl -sS -D - "https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=2&callback=cb&term=blast" | head -c 900
+      - run: |
+          python abonnements.py --essai "youtube: Hugo Décrypte" "youtube: Blast" "youtube: Le Monde" "youtube: Thinkerview"
+          curl -sS -D - "https://itunes.apple.com/search?media=podcast&entity=podcast&country=FR&limit=2&callback=cb&term=blast" | head -c 900
